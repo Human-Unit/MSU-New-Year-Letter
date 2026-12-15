@@ -1,0 +1,10 @@
+references/
+.impeccable/
+review/
+test-results/
+playwright-report/
+.next/
+node_modules/
+.env*
+*.tsbuildinfo
+fmgu-newyear-2027*.zip
