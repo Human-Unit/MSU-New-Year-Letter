@@ -1,0 +1,83 @@
+// Offline packaging only. The site never reads the source PNGs.
+import sharp from "sharp";
+import { mkdir, readdir, writeFile } from "node:fs/promises";
+
+const widths = {
+  paper: 1080,
+  folds: 1080,
+  plane: 620,
+  campus: 1080,
+  city: 1080,
+  ruby: 740,
+  sapphire: 320,
+  stamp: 280,
+  seal: 610,
+  ribbon: 450,
+  hand: 940,
+  rip: 1160,
+  polaris: 830,
+  silver: 1010,
+  envelope: 1080,
+  launch: 890,
+  moon: 1080,
+  bridge: 1080,
+};
+// Use the original B panoramas directly. Stop above the first line of lettering.
+const panels = {
+  moon: { from: "campus", height: 1018 },
+  bridge: { from: "winter", height: 1046 },
+};
+const metadata = {};
+await mkdir("public/assets/small", { recursive: true });
+const files = await readdir("design/sources");
+for (const [key, width] of Object.entries(widths)) {
+  const panel = panels[key];
+  if (!panel && !files.includes(key + ".png")) {
+    console.error("Missing source", key);
+    process.exitCode = 1;
+    continue;
+  }
+  const input = sharp(
+    panel ? "design/references/" + panel.from + "/B.png" : "design/sources/" + key + ".png",
+  );
+  const info = await input.metadata();
+  let left = 0,
+    top = 0,
+    right = info.width - 1,
+    bottom = (panel?.height ?? info.height) - 1;
+  if (!panel && info.hasAlpha) {
+    const alpha = await input.clone().extractChannel("alpha").raw().toBuffer();
+    let l = right,
+      t = bottom,
+      r = 0,
+      b = 0;
+    for (let i = 0; i < alpha.length; i++) {
+      if (alpha[i] < 9) continue;
+      const x = i % info.width,
+        y = Math.floor(i / info.width);
+      l = Math.min(x, l);
+      r = Math.max(x, r);
+      t = Math.min(t, y);
+      b = Math.max(b, y);
+    }
+    left = Math.max(l - 5, 0);
+    top = Math.max(t - 5, 0);
+    right = Math.min(right, r + 5);
+    bottom = Math.min(bottom, b + 5);
+  }
+  const area = { left, top, width: right - left + 1, height: bottom - top + 1 };
+  metadata[key] = { width: info.width, height: info.height, area };
+  for (const small of [false, true]) {
+    const name = "public/assets/" + (small ? "small/" : "") + key + ".webp";
+    const output = await input
+      .clone()
+      .extract(area)
+      .resize({ width: small ? Math.ceil(width * 0.3) : width, withoutEnlargement: true })
+      .webp({ quality: small ? 77 : key === "paper" ? 84 : 91, alphaQuality: small ? 85 : 98 })
+      .toFile(name);
+    const { width: w, height: h, size } = output;
+    metadata[key][small ? "small" : "full"] = { width: w, height: h, size };
+    if (!small) console.log(key, info.width, info.height, area, w, h, size);
+  }
+}
+if (!process.exitCode) await writeFile("design/images.json", JSON.stringify(metadata, null, 2) + "\n");

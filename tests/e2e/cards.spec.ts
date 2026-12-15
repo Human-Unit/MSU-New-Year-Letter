@@ -37,7 +37,7 @@ test("local NT Somic and both emblem variants are loaded", async ({ page }) => {
   );
 });
 
-for (const path of ["/fonts/nt-somic.woff2", "/brand/emblem-light.png"]) {
+for (const path of ["/fonts/nt-somic.woff2", "/brand/emblem-light.png", "/assets/plane.webp"]) {
   test("failed asset blocks export until retry: " + path, async ({ page }) => {
     await page.route("**" + path, (route) => route.abort());
     await page.reload();
@@ -244,7 +244,7 @@ test("mobile style navigation, Unicode, fresh download and reset", async ({ page
   await button(page, "Предыдущий стиль").click();
   await expect
     .poll(() =>
-      button(page, "Студенческий").evaluate((el) => {
+      button(page, templates[templates.length - 1].name).evaluate((el) => {
         const rect = el.getBoundingClientRect();
         return rect.left >= 0 && rect.right <= innerWidth;
       }),
@@ -316,6 +316,8 @@ test("responsive, keyboard and focus", async ({ page }) => {
     await page.keyboard.press("Tab");
     await expect(button(page, format.name)).toBeFocused();
   }
+  await page.keyboard.press("Tab");
+  await expect(button(page, "Открыть на весь экран")).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(button(page, "Предыдущий стиль")).toBeFocused();
   await page.keyboard.press("Tab");
@@ -464,4 +466,63 @@ test("public Open Graph images have the required dimensions for every design", a
       expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);
     }
   expect((await request.get("/cover/no-such-style")).status()).toBe(404);
+});
+test("fullscreen uses current pixels, fits the screen and restores focus", async ({ page }) => {
+  const expand = button(page, "Открыть на весь экран");
+  for (const [index, format] of Object.values(formats).entries()) {
+    await page.setViewportSize(
+      [
+        { width: 390, height: 844 },
+        { width: 320, height: 568 },
+        { width: 844, height: 390 },
+      ][index],
+    );
+    await button(page, format.name).click();
+    await expect(save(page)).toBeEnabled();
+    await expand.focus();
+    await page.keyboard.press("Enter");
+    const full = page.getByRole("dialog").locator("canvas");
+    await expect(full).toBeInViewport({ ratio: 0.99 });
+    expect(
+      await full.evaluate(
+        (el) =>
+          (el as HTMLCanvasElement).toDataURL() ===
+          document.querySelector<HTMLCanvasElement>(".poster canvas")!.toDataURL(),
+      ),
+    ).toBe(true);
+    if (index === 1) await button(page, "Закрыть").click();
+    else await page.keyboard.press("Escape");
+    await expect(expand).toBeFocused();
+  }
+});
+
+test("keyboard carousel snaps to whole thumbnails at every width", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const strip = page.locator(".strip");
+  for (const width of [320, 375, 390, 768, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    await button(page, "Следующий стиль").focus();
+    for (const style of templates) {
+      await page.keyboard.press("Tab");
+      await expect(button(page, style.name)).toBeFocused();
+      await expect
+        .poll(
+          () =>
+            strip.evaluate((el) => {
+              const bounds = el.getBoundingClientRect();
+              return Array.from(el.children).every((child) => {
+                const rect = child.getBoundingClientRect();
+                const visible = rect.right <= bounds.right - 5 && rect.left >= bounds.left + 5;
+                return (
+                  visible ||
+                  (!child.matches(":focus") &&
+                    (rect.right <= bounds.left + 1 || rect.left >= bounds.right - 1))
+                );
+              });
+            }),
+          { timeout: 1500 },
+        )
+        .toBe(true);
+    }
+  }
 });

@@ -1,0 +1,362 @@
+{
+  "paper": {
+    "width": 941,
+    "height": 1672,
+    "area": {
+      "left": 0,
+      "top": 0,
+      "width": 941,
+      "height": 1672
+    },
+    "full": {
+      "width": 941,
+      "height": 1672,
+      "size": 77956
+    },
+    "small": {
+      "width": 324,
+      "height": 576,
+      "size": 1300
+    }
+  },
+  "folds": {
+    "width": 1774,
+    "height": 887,
+    "area": {
+      "left": 0,
+      "top": 467,
+      "width": 1774,
+      "height": 420
+    },
+    "full": {
+      "width": 1080,
+      "height": 256,
+      "size": 46380
+    },
+    "small": {
+      "width": 324,
+      "height": 77,
+      "size": 3832
+    }
+  },
+  "plane": {
+    "width": 1536,
+    "height": 1024,
+    "area": {
+      "left": 220,
+      "top": 33,
+      "width": 1205,
+      "height": 924
+    },
+    "full": {
+      "width": 620,
+      "height": 475,
+      "size": 46394
+    },
+    "small": {
+      "width": 186,
+      "height": 143,
+      "size": 5620
+    }
+  },
+  "campus": {
+    "width": 1774,
+    "height": 887,
+    "area": {
+      "left": 43,
+      "top": 37,
+      "width": 1700,
+      "height": 806
+    },
+    "full": {
+      "width": 1080,
+      "height": 512,
+      "size": 297468
+    },
+    "small": {
+      "width": 324,
+      "height": 154,
+      "size": 23702
+    }
+  },
+  "city": {
+    "width": 1774,
+    "height": 887,
+    "area": {
+      "left": 0,
+      "top": 0,
+      "width": 1774,
+      "height": 887
+    },
+    "full": {
+      "width": 1080,
+      "height": 540,
+      "size": 326122
+    },
+    "small": {
+      "width": 324,
+      "height": 162,
+      "size": 21360
+    }
+  },
+  "ruby": {
+    "width": 1254,
+    "height": 1254,
+    "area": {
+      "left": 45,
+      "top": 27,
+      "width": 1164,
+      "height": 1211
+    },
+    "full": {
+      "width": 740,
+      "height": 770,
+      "size": 209888
+    },
+    "small": {
+      "width": 222,
+      "height": 231,
+      "size": 19050
+    }
+  },
+  "sapphire": {
+    "width": 1254,
+    "height": 1254,
+    "area": {
+      "left": 154,
+      "top": 28,
+      "width": 929,
+      "height": 1183
+    },
+    "full": {
+      "width": 320,
+      "height": 407,
+      "size": 56980
+    },
+    "small": {
+      "width": 96,
+      "height": 122,
+      "size": 6320
+    }
+  },
+  "stamp": {
+    "width": 1163,
+    "height": 1352,
+    "area": {
+      "left": 155,
+      "top": 96,
+      "width": 838,
+      "height": 1184
+    },
+    "full": {
+      "width": 280,
+      "height": 396,
+      "size": 77084
+    },
+    "small": {
+      "width": 84,
+      "height": 119,
+      "size": 7548
+    }
+  },
+  "seal": {
+    "width": 1536,
+    "height": 1024,
+    "area": {
+      "left": 128,
+      "top": 17,
+      "width": 1325,
+      "height": 987
+    },
+    "full": {
+      "width": 610,
+      "height": 454,
+      "size": 113122
+    },
+    "small": {
+      "width": 183,
+      "height": 136,
+      "size": 11900
+    }
+  },
+  "ribbon": {
+    "width": 1254,
+    "height": 1254,
+    "area": {
+      "left": 95,
+      "top": 44,
+      "width": 1045,
+      "height": 1175
+    },
+    "full": {
+      "width": 450,
+      "height": 506,
+      "size": 85272
+    },
+    "small": {
+      "width": 135,
+      "height": 152,
+      "size": 7082
+    }
+  },
+  "hand": {
+    "width": 1536,
+    "height": 1024,
+    "area": {
+      "left": 122,
+      "top": 2,
+      "width": 1388,
+      "height": 1021
+    },
+    "full": {
+      "width": 940,
+      "height": 691,
+      "size": 195480
+    },
+    "small": {
+      "width": 282,
+      "height": 207,
+      "size": 12316
+    }
+  },
+  "rip": {
+    "width": 2172,
+    "height": 724,
+    "area": {
+      "left": 29,
+      "top": 62,
+      "width": 2108,
+      "height": 597
+    },
+    "full": {
+      "width": 1160,
+      "height": 329,
+      "size": 151818
+    },
+    "small": {
+      "width": 348,
+      "height": 99,
+      "size": 12028
+    }
+  },
+  "polaris": {
+    "width": 1254,
+    "height": 1254,
+    "area": {
+      "left": 24,
+      "top": 30,
+      "width": 1199,
+      "height": 1178
+    },
+    "full": {
+      "width": 830,
+      "height": 815,
+      "size": 106398
+    },
+    "small": {
+      "width": 249,
+      "height": 245,
+      "size": 9694
+    }
+  },
+  "silver": {
+    "width": 1536,
+    "height": 1024,
+    "area": {
+      "left": 39,
+      "top": 11,
+      "width": 1473,
+      "height": 972
+    },
+    "full": {
+      "width": 1010,
+      "height": 666,
+      "size": 268916
+    },
+    "small": {
+      "width": 303,
+      "height": 200,
+      "size": 29464
+    }
+  },
+  "envelope": {
+    "width": 1774,
+    "height": 887,
+    "area": {
+      "left": 0,
+      "top": 0,
+      "width": 1774,
+      "height": 887
+    },
+    "full": {
+      "width": 1080,
+      "height": 540,
+      "size": 134444
+    },
+    "small": {
+      "width": 324,
+      "height": 162,
+      "size": 8132
+    }
+  },
+  "launch": {
+    "width": 1536,
+    "height": 1024,
+    "area": {
+      "left": 0,
+      "top": 39,
+      "width": 1439,
+      "height": 985
+    },
+    "full": {
+      "width": 890,
+      "height": 609,
+      "size": 128976
+    },
+    "small": {
+      "width": 267,
+      "height": 183,
+      "size": 12182
+    }
+  },
+  "moon": {
+    "width": 1054,
+    "height": 1492,
+    "area": {
+      "left": 0,
+      "top": 0,
+      "width": 1054,
+      "height": 1018
+    },
+    "full": {
+      "width": 1054,
+      "height": 1018,
+      "size": 387104
+    },
+    "small": {
+      "width": 324,
+      "height": 313,
+      "size": 19708
+    }
+  },
+  "bridge": {
+    "width": 941,
+    "height": 1672,
+    "area": {
+      "left": 0,
+      "top": 0,
+      "width": 941,
+      "height": 1046
+    },
+    "full": {
+      "width": 941,
+      "height": 1046,
+      "size": 452560
+    },
+    "small": {
+      "width": 324,
+      "height": 360,
+      "size": 37150
+    }
+  }
+}

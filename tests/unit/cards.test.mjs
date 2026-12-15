@@ -13,7 +13,11 @@ test("catalog", () => {
     assert.equal(group.items.length, 6);
     for (const item of group.items) assert.ok(count(item) > 0 && count(item) <= 220);
   }
-  assert.equal(new Set(templates.map((t) => t.id)).size, 7);
+  assert.equal(new Set(templates.map((t) => t.id)).size, 14);
+  assert.deepEqual(
+    templates.slice(0, 7).map((t) => t.id),
+    ["cobalt", "campus", "winter", "festive", "postcard", "typography", "collage"],
+  );
 });
 test("shuffle covers all 35 other greetings without repeating", () => {
   for (let category = 0; category < 6; category++)
@@ -65,7 +69,7 @@ test("personal attribution and initial state", () => {
   assert.equal(initial.recipient + initial.sender + initial.draft, "");
   assert.equal(message(initial), greetings[4].items[0]);
 });
-test("links carry the chosen values across devices for 7 × 3 variants", async () => {
+test("links carry the chosen values across devices for 14 × 3 variants", async () => {
   for (const format of ["stories", "post", "square"])
     for (const [style] of templates.entries()) {
       const model = {

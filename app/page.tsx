@@ -11,7 +11,7 @@ import { Festoon, Icon } from "./icons";
 
 export default function Page() {
   const [model, setModel] = useState(initial);
-  const { assets, failed, reload } = useAssets();
+  const { assets, failed, reload, art, artFailed, retryArt } = useAssets(model.style);
   const [result, report] = useState<Result>();
   const current = result?.model === model ? result : undefined;
   const patch = useCallback(
@@ -21,7 +21,11 @@ export default function Page() {
   const choose = useCallback((style: number) => patch({ style }), [patch]);
   const items = greetings[model.category].items;
   const move = (by: number) => patch({ choice: (model.choice + items.length + by) % items.length });
-  const error = failed ? "Не удалось загрузить эмблему или шрифт." : current?.error;
+  const error = failed
+    ? "Не удалось загрузить эмблему или шрифт."
+    : artFailed
+      ? "Не удалось загрузить иллюстрацию."
+      : current?.error;
 
   return (
     <main>
@@ -57,6 +61,7 @@ export default function Page() {
             ))}
           </div>
           <CardPreview
+            art={art}
             model={model}
             assets={assets}
             report={report}
@@ -95,6 +100,7 @@ export default function Page() {
                     !!error &&
                     !current?.retry &&
                     !failed &&
+                    !artFailed &&
                     count(model.recipient) <= 40 &&
                     count(model.sender) <= 40
                   }
@@ -204,7 +210,7 @@ export default function Page() {
             model={model}
             file={current?.file}
             error={error}
-            retry={failed ? reload : current?.retry ? () => patch({}) : undefined}
+            retry={failed ? reload : artFailed ? retryArt : current?.retry ? () => patch({}) : undefined}
             reset={() => {
               setModel({ ...initial });
             }}

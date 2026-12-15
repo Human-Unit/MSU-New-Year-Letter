@@ -6,6 +6,7 @@
   "engines": { "node": ">=22.18" },
   "scripts": {
     "dev": "next dev",
+    "assets": "node scripts/assets.mjs",
     "covers": "node scripts/covers.mjs",
     "build": "next build",
     "start": "next start",

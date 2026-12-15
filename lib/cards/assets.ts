@@ -1,10 +1,11 @@
+import { templates, type Part } from "./templates";
 export type Assets = {
   family: string;
   blue: HTMLImageElement;
   light: HTMLImageElement;
 };
 
-async function loadEmblem(src: string) {
+async function decodeImage(src: string) {
   const image = new Image();
   image.src = src;
   await image.decode();
@@ -14,8 +15,8 @@ async function loadEmblem(src: string) {
 export async function loadAssets(): Promise<Assets> {
   const [face, blue, light] = await Promise.all([
     new FontFace("NT Somic", "url(/fonts/nt-somic.woff2)", { weight: "400 700" }).load(),
-    loadEmblem("/brand/emblem-blue.png"),
-    loadEmblem("/brand/emblem-light.png"),
+    decodeImage("/brand/emblem-blue.png"),
+    decodeImage("/brand/emblem-light.png"),
   ]);
 
   document.fonts.add(face);
@@ -27,4 +28,27 @@ export async function loadAssets(): Promise<Assets> {
   await document.fonts.ready;
   if (loaded.some((faces) => !faces.includes(face))) throw new Error("NT Somic");
   return { family: '"NT Somic", sans-serif', blue, light };
+}
+
+export type Artwork = Partial<Record<Part, HTMLImageElement>>;
+const cache = new Map<string, Promise<HTMLImageElement>>();
+function image(src: string) {
+  const cached = cache.get(src);
+  if (cached) return cached;
+  const pending = decodeImage(src).catch((error) => {
+    cache.delete(src);
+    throw error;
+  });
+  cache.set(src, pending);
+  return pending;
+}
+
+export async function loadArt(style: number, small = false): Promise<Artwork> {
+  const entries = await Promise.all(
+    templates[style].parts.map(async (key) => {
+      const src = "/assets/" + (small ? "small/" : "") + key + ".webp";
+      return [key, await image(src)] as const;
+    }),
+  );
+  return Object.fromEntries(entries);
 }

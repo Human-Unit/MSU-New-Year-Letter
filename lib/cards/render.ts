@@ -1,9 +1,10 @@
-import type { Assets } from "./assets";
+import type { Assets, Artwork } from "./assets";
 import { fit } from "./text-layout";
-import { drawFeed, templates } from "./templates";
+import { compose } from "./composition";
+import { templates } from "./templates";
 import { type Model, formats, credit, message, validate } from "./model";
 
-export function renderCard(canvas: HTMLCanvasElement, model: Model, assets: Assets) {
+export function renderCard(canvas: HTMLCanvasElement, model: Model, assets: Assets, art: Artwork) {
   const error = validate(model);
   if (error) throw new Error(error);
   const c = canvas.getContext("2d", { alpha: false });
@@ -16,11 +17,8 @@ export function renderCard(canvas: HTMLCanvasElement, model: Model, assets: Asse
   c.textAlign = "left";
   c.textBaseline = "alphabetic";
 
-  c.fillStyle = "#fff";
-  c.fillRect(0, 0, 1080, h);
-  const { top, bottom } = feed ? drawFeed(c, family, style.id, h) : style;
-  if (!feed) style.draw(c, family);
-  const height = bottom - top;
+  c.imageSmoothingQuality = "high";
+  const height = feed ? 536 : 700;
   const spacing = feed ? 10 : 16;
   const name = (s: string) =>
     s.trim() ? fit(c, s.trim(), family, 700, 876, feed ? 82 : 96, feed ? 34 : 40, feed ? 28 : 32) : null;
@@ -35,37 +33,16 @@ export function renderCard(canvas: HTMLCanvasElement, model: Model, assets: Asse
     c,
     message(model),
     family,
-    500,
+    600,
     876,
     height - extra - spacing,
-    feed ? 52 : 60,
-    feed ? 30 : 40,
+    feed ? 54 : 64,
+    feed ? 30 : 36,
   );
   const gap = Math.min(feed ? 36 : 54, height - extra - body.height);
-  let y = top + (height - extra - body.height - gap) / 2;
-
+  const total = extra + body.height + gap;
   c.save();
-  if (feed) c.transform(0.74, 0, 0, 0.74, 12, -16);
-  c.fillStyle = style.id === "festive" ? "#C11316" : "#132FC1";
-  c.font = "700 42px " + family;
-  c.beginPath();
-  c.roundRect(84, 104, c.measureText("#NEWYEAR").width + 36, 65, 12);
-  c.fill();
-  c.fillStyle = "#fff";
-  c.fillText("#NEWYEAR", 102, 151);
-  c.restore();
-  c.save();
-  if (feed) c.transform(0.74, 0, 0, 0.74, 270, -22);
-  const emblem = style.id === "winter" ? assets.light : assets.blue;
-  const scale = Math.min(130 / emblem.naturalWidth, 145 / emblem.naturalHeight);
-  const width = emblem.naturalWidth * scale;
-  if (style.id === "winter") {
-    c.fillStyle = "#101010";
-    c.fillRect(861, 81, 146, 168);
-  }
-  c.imageSmoothingQuality = "high";
-  c.drawImage(emblem, 996 - width, 92, width, emblem.naturalHeight * scale);
-
+  let y = compose(c, style, assets, art, h, total);
   c.restore();
   c.textAlign = style.centered ? "center" : "left";
   c.fillStyle = style.color;

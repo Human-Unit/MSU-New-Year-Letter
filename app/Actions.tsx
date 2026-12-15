@@ -134,6 +134,9 @@ function ShareMenu({
       dialog.close();
     };
   }, [link]);
+  useEffect(() => {
+    if (info) modal.current?.querySelector(".feedback")?.scrollIntoView({ block: "nearest" });
+  }, [info]);
   async function copy(text: string, success: string) {
     try {
       await navigator.clipboard.writeText(text);

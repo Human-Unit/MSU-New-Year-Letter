@@ -9,8 +9,8 @@ import { Festoon } from "../../icons";
 import { useAssets } from "../../useAssets";
 
 export function Received({ design }: { design: string }) {
-  const { assets, failed, reload } = useAssets();
   const [card, setCard] = useState<{ model: Model; url: string } | null>();
+  const { assets, failed, reload, art, artFailed, retryArt } = useAssets(card?.model.style);
   const [result, report] = useState<Result>();
   useEffect(() => {
     let version = 0;
@@ -34,7 +34,11 @@ export function Received({ design }: { design: string }) {
     };
   }, [design]);
   const current = result && result.model === card?.model ? result : undefined;
-  const error = failed ? "Не удалось загрузить эмблему или шрифт." : current?.error;
+  const error = failed
+    ? "Не удалось загрузить эмблему или шрифт."
+    : artFailed
+      ? "Не удалось загрузить иллюстрацию."
+      : current?.error;
   return (
     <main className="received">
       <header>
@@ -50,6 +54,7 @@ export function Received({ design }: { design: string }) {
       {card ? (
         <>
           <CardPreview
+            art={art}
             model={card.model}
             assets={assets}
             report={report}
@@ -63,9 +68,11 @@ export function Received({ design }: { design: string }) {
             retry={
               failed
                 ? reload
-                : current?.retry
-                  ? () => setCard({ ...card, model: { ...card.model } })
-                  : undefined
+                : artFailed
+                  ? retryArt
+                  : current?.retry
+                    ? () => setCard({ ...card, model: { ...card.model } })
+                    : undefined
             }
           />
         </>
