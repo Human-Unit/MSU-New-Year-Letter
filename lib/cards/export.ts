@@ -13,7 +13,8 @@ export function createFile(canvas: HTMLCanvasElement) {
 
 export function canShare(file: File) {
   try {
-    return !!navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }));
+    return typeof navigator.share === "function" &&
+      typeof navigator.canShare === "function" && navigator.canShare({ files: [file] });
   } catch {
     return false;
   }

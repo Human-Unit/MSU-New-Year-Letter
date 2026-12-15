@@ -967,6 +967,19 @@ html:has(dialog[open]) {
   border-radius: 8px;
   color: #142374;
 }
+.igActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 4px;
+}
+.igActions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--blue);
+  font-weight: 600;
+}
 .networks {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -998,8 +1011,8 @@ html:has(dialog[open]) {
   border-radius: 50%;
   background: #eff1ff;
 }
-.networks [aria-expanded="true"] svg,
-.networks :is(a, button):hover svg {
+.networks :is(a, button):hover svg,
+.networks :is(a, button):focus-visible svg {
   background: var(--blue);
   color: white;
 }

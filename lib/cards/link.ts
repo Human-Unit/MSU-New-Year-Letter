@@ -88,11 +88,11 @@ export async function openLink(design: string, hash: string): Promise<Model> {
   return model;
 }
 
-export function socialLinks(url: string) {
+export function socialLinks(url: string, greeting = "") {
   const link = encodeURIComponent(url);
   return {
     Telegram: "https://t.me/share/url?url=" + link,
-    WhatsApp: "https://wa.me/?text=" + link,
+    WhatsApp: "https://wa.me/?text=" + encodeURIComponent([greeting.trim(), url].filter(Boolean).join("\n\n")),
     Facebook: "https://www.facebook.com/sharer/sharer.php?u=" + link,
   };
 }

@@ -156,10 +156,11 @@ test("private draft and no share support", async ({ page, context }) => {
   await expect(button(page, "Поделиться")).toBeEnabled();
   await button(page, "Поделиться").click();
   await expect(page.getByText(/Системное меню/)).toHaveCount(0);
-  await button(page, "Instagram").click();
+  await Promise.all([page.waitForEvent("download"), button(page, "Instagram").click()]);
   await expect(page.locator(".igHelp")).toContainText("Сохрани");
-  await Promise.all([page.waitForEvent("download"), button(page, "Сохранить изображение").click()]);
-  await expect(page.getByText("Открыть PNG")).toHaveAttribute("href", /^blob:/);
+  await expect(page.getByRole("dialog").getByRole("link", { name: "Открыть PNG" })).toHaveAttribute("href", /^blob:/);
+  await expect(page.getByRole("link", { name: "Открыть Instagram" })).toHaveAttribute("href", "https://www.instagram.com/");
+  await button(page, "Закрыть").click();
   expect(
     JSON.stringify([
       urls,
@@ -199,14 +200,14 @@ test("sharing current PNG, cancellation, rejection and unsupported file", async 
   await page.fill("textarea", "Два");
   expect(await button(page, "Поделиться").isDisabled()).toBe(true);
   await button(page, "Поделиться").click();
-  await button(page, "Системное меню (PNG)").click();
+  await button(page, "Instagram").click();
   await expect(page.locator("body")).toHaveAttribute("data-shared", "true");
   for (const name of ["AbortError", "NotAllowedError"]) {
     await page.evaluate((n) => {
       document.body.dataset.throw = n;
       delete document.body.dataset.shared;
     }, name);
-    await button(page, "Системное меню (PNG)").click();
+    await button(page, "Instagram").click();
     await expect(page.locator("body")).toHaveAttribute("data-shared", "true");
     if (name === "AbortError") await expect(page.locator(".feedback")).toBeEmpty();
     else await expect(page.locator(".feedback")).toContainText("Не удалось");
@@ -216,8 +217,9 @@ test("sharing current PNG, cancellation, rejection and unsupported file", async 
   });
   await button(page, "Закрыть").click();
   await button(page, "Поделиться").click();
-  await button(page, "Системное меню (ссылка)").click();
-  await expect(page.locator("body")).toHaveAttribute("data-sent-url", /#v1\./);
+  await Promise.all([page.waitForEvent("download"), button(page, "Instagram").click()]);
+  await expect(page.getByRole("link", { name: "Открыть Instagram" })).toBeVisible();
+  await expect(page.locator("body")).not.toHaveAttribute("data-sent-url", /#v1\./);
 });
 
 test("null blob and exceptions can be retried", async ({ page }) => {
@@ -387,10 +389,9 @@ test("private link, social destinations, clipboard, fresh device and damaged fra
     const a = page.getByRole("link", { name: network });
     const target = new URL((await a.getAttribute("href"))!);
     expect(target.host).toBe(host);
-    expect(target.searchParams.get(param)).toBe(url);
+    expect(target.searchParams.get(param)).toBe(network === "WhatsApp" ? text + "\n\n" + url : url);
   }
-  await button(page, "Скопировать текст публикации").click();
-  await expect(page.locator("body")).toHaveAttribute("data-clip", [name, text, sender].join("\n\n"));
+  await expect(button(page, "Скопировать текст публикации")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.fill("#sender", "Новая подпись");
