@@ -774,26 +774,40 @@ body:has(.received) {
   display: grid;
   justify-items: center;
   align-content: center;
-  gap: 8px;
-  padding-top: env(safe-area-inset-top);
-  padding-bottom: env(safe-area-inset-bottom);
+  gap: 12px;
+  padding: env(safe-area-inset-top) 12px env(safe-area-inset-bottom);
 }
 .full::backdrop {
-  background: rgb(10 12 25 / 0.94);
+  background:
+    radial-gradient(ellipse, #2958aa40, #041334bd),
+    url(/ice/dusk-small.avif) center / cover #102455;
+}
+.studio[data-still] .full::backdrop {
+  background: #102455;
 }
 .full button {
   color: white;
-  background: #ffffff20;
+  background: linear-gradient(145deg, #608bd3ed, #102965e6);
+  box-shadow: inset 0 1px 3px white, 0 3px 12px #061d5859;
+  border: 1px solid #ffffffad;
   border-radius: 50%;
+  height: 44px;
+  width: 44px;
+}
+.fullCard {
+  position: relative;
+  max-width: 100%;
 }
 .full canvas {
   width: auto;
   height: auto;
   max-width: 100%;
   max-height: calc(100dvh - 72px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-  animation: reveal 0.22s ease-out;
 }
 @media (min-width: 760px) {
+  .full::backdrop {
+    background-image: radial-gradient(ellipse, #2958aa40, #041334bd), url(/ice/dusk.avif);
+  }
   .full[open] {
     padding: 12px 60px;
   }

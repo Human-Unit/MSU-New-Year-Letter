@@ -384,11 +384,15 @@
     transparent 92%
   );
 }
-.iceFlash {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  background: linear-gradient(113deg, transparent 25%, #fff9 45%, #d2eeff80 49%, transparent 65%);
+.studio:has(.full[open]) .winterScene * {
+  animation-play-state: paused;
+}
+.full .snow {
+  pointer-events: none;
+  overflow: hidden;
+}
+.studio[data-still] .full .snow {
+  display: none;
 }
 .studio .veil {
   border-radius: inherit;

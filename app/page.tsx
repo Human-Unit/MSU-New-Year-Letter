@@ -3,6 +3,7 @@
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -67,6 +68,7 @@ export default function Page() {
   const [tool, setTool] = useState(0);
   const [open, setOpen] = useState(false);
   const studio = useRef<HTMLElement>(null);
+  const deck = useRef<HTMLDivElement>(null);
   const confirm = useRef<HTMLDialogElement>(null);
   const start = useRef<{ x: number; y: number; horizontal: boolean } | null>(null);
   function settleDeck(deck: HTMLElement) {
@@ -85,6 +87,35 @@ export default function Page() {
     if (desktop && tool === 0 && next >= 6) setExpanded(true);
     choose(next);
   };
+
+  const wheelStep = useEffectEvent(step);
+  useEffect(() => {
+    const element = deck.current!;
+    let last = -Infinity;
+    let distance = 0;
+    let committed = false;
+    function swipe(event: WheelEvent) {
+      if (event.ctrlKey || event.metaKey || start.current) return;
+      const { deltaX, deltaY, deltaMode, timeStamp } = event;
+      if (Math.abs(deltaX) <= Math.abs(deltaY)) return;
+      if (event.cancelable) event.preventDefault();
+      // A trackpad continues emitting inertial events after the fingers lift.
+      if (timeStamp - last > 140) {
+        distance = 0;
+        committed = false;
+      }
+      last = timeStamp;
+      if (committed) return;
+      const unit = deltaMode === 1 ? 16 : deltaMode === 2 ? element.clientWidth : 1;
+      distance += deltaX * unit;
+      if (Math.abs(distance) >= 44) {
+        committed = true;
+        wheelStep(Math.sign(distance));
+      }
+    }
+    element.addEventListener("wheel", swipe, { passive: false });
+    return () => element.removeEventListener("wheel", swipe);
+  }, []);
 
   function navigate(index: number) {
     if (!desktop) {
@@ -244,11 +275,18 @@ export default function Page() {
         <div className="artboard">
           <div
             className="deck"
+            ref={deck}
             onPointerDown={(e) => {
-              if (!e.isPrimary || e.button !== 0 || (e.target as Element).closest("dialog,.turn"))
+              const target = e.target as Element;
+              if (
+                !e.isPrimary ||
+                e.button !== 0 ||
+                target.closest(".turn") ||
+                (target.closest("dialog") && !target.closest(".fullCard"))
+              )
                 return;
               e.currentTarget
-                .querySelectorAll(".poster,.poster canvas,.behind,.iceFlash")
+                .querySelectorAll(".poster,.poster canvas,.behind,.iceFlash,.fullCard")
                 .forEach((el) => el.getAnimations().forEach((a) => a.cancel()));
               swiped.current = false;
               settleDeck(e.currentTarget);
@@ -260,7 +298,8 @@ export default function Page() {
               if (!start.current.horizontal) {
                 if (Math.abs(dx) <= 8 || Math.abs(dx) <= Math.abs(e.clientY - start.current.y)) return;
                 start.current.horizontal = true;
-                e.currentTarget.setPointerCapture(e.pointerId);
+                const surface = e.currentTarget.querySelector(".full[open] .fullCard") ?? e.currentTarget;
+                surface.setPointerCapture(e.pointerId);
                 swiped.current = true;
                 e.currentTarget.setAttribute("data-dragging", "");
               }
@@ -270,7 +309,10 @@ export default function Page() {
             }}
             onLostPointerCapture={(e) => {
               // Touch capture first transfers from the expand button to the deck.
-              if (e.isPrimary && e.target === e.currentTarget) {
+              if (
+                e.isPrimary &&
+                (e.target === e.currentTarget || (e.target as Element).matches(".fullCard"))
+              ) {
                 start.current = null;
                 settleDeck(e.currentTarget);
               }

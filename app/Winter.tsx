@@ -120,20 +120,7 @@ export const Winter = memo(function Winter({ effects }: { effects: boolean }) {
         ))}
       </div>
 
-      <div className="snow">
-        {Array.from({ length: 56 }, (_, i) => (
-          <i
-            key={i}
-            style={{
-              top: ((i * 61.8) % 100) + "%",
-              left: ((i * 37.41) % 100) + "%",
-              width: 1.5 + (i % 4) + "px",
-              animationDelay: -((i * 7.237) % (12 + (i % 13))) + "s",
-              animationDuration: 23 - (i % 4) * 4 + (i % 3) + "s",
-            }}
-          />
-        ))}
-      </div>
+      <Snow />
     </div>
   );
 });
@@ -148,6 +135,25 @@ export function Crystals() {
       <i />
       <i />
       <i />
+    </div>
+  );
+}
+
+export function Snow() {
+  return (
+    <div className="snow" aria-hidden="true">
+      {Array.from({ length: 56 }, (_, i) => (
+        <i
+          key={i}
+          style={{
+            top: ((i * 61.8) % 100) + "%",
+            left: ((i * 37.41) % 100) + "%",
+            width: 1.5 + (i % 4) + "px",
+            animationDelay: -((i * 7.237) % (12 + (i % 13))) + "s",
+            animationDuration: 23 - (i % 4) * 4 + (i % 3) + "s",
+          }}
+        />
+      ))}
     </div>
   );
 }

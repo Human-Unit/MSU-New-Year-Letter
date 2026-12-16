@@ -122,3 +122,47 @@ test("the whole ice card tilts with the finger, reverses and settles without cha
   await page.mouse.up();
   await expect(page.locator(".caption")).toContainText("2 / 14");
 });
+
+test("laptop trackpad and mouse switch styles in the deck and fullscreen", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto("/");
+  const expand = page.locator(".expand");
+  await expand.hover();
+  const caption = page.locator(".caption");
+  await page.mouse.wheel(2, 90);
+  await page.mouse.wheel(12, 0);
+  await expect(caption).toContainText("1 / 14");
+  await page.mouse.wheel(70, 0);
+  await page.mouse.wheel(65, 0);
+  await expect(caption).toContainText("2 / 14");
+  const drag = async (selector: string) => {
+    const box = (await page.locator(selector).boundingBox())!;
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x - 110, y, { steps: 6 });
+    await page.mouse.up();
+  };
+  await drag(".poster");
+  await expect(caption).toContainText("3 / 14");
+  await expect(page.locator(".full")).toBeHidden();
+  await expand.click();
+  await drag(".fullCard");
+  await expect(caption).toContainText("4 / 14");
+  await expect(page.locator(".full .veil")).toHaveCount(0);
+  await page.locator(".fullCard").hover();
+  await page.mouse.wheel(-95, 0);
+  await expect(caption).toContainText("3 / 14");
+  await expect(page.locator(".full .veil")).toHaveCount(0);
+  await expect(page.locator(".full")).toBeVisible();
+  expect(
+    await page.evaluate(() => {
+      const pixels = (selector: string) =>
+        document.querySelector<HTMLCanvasElement>(selector)!.toDataURL();
+      return pixels(".full canvas") === pixels(".poster canvas");
+    }),
+  ).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(expand).toBeVisible();
+});

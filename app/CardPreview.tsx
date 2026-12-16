@@ -5,6 +5,7 @@ import { renderCard } from "../lib/cards/render";
 import { templates } from "../lib/cards/templates";
 import { createFile } from "../lib/cards/export";
 import { Flake, Icon } from "./icons";
+import { Snow } from "./Winter";
 import "./card-glass.css";
 
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -183,14 +184,19 @@ export function CardPreview({
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const full = useRef<HTMLDialogElement>(null);
-  function expand() {
-    const dialog = full.current!,
-      src = ref.current!;
-    const enlarged = dialog.querySelector("canvas")!;
+  const [enlargedView, setEnlargedView] = useState(false);
+  function syncFullscreen() {
+    const src = ref.current!;
+    const enlarged = full.current!.querySelector("canvas")!;
     enlarged.width = src.width;
     enlarged.height = src.height;
     enlarged.getContext("2d")!.drawImage(src, 0, 0);
-    dialog.showModal();
+    return enlarged;
+  }
+  function expand() {
+    syncFullscreen();
+    full.current!.showModal();
+    setEnlargedView(true);
   }
   const previous = useRef<Model | undefined>(undefined);
   const [drawn, setDrawn] = useState<Model>();
@@ -207,7 +213,7 @@ export function CardPreview({
       const switched = prev && (prev.style !== model.style || prev.format !== model.format);
       const changed = prev && !model.custom && message(prev) !== message(model);
       const dragging = !!canvas.closest(".deck[data-dragging]");
-      const animate = (switched || changed) && !reduced() && !dragging;
+      const animate = (switched || changed) && !reduced() && !dragging && !canvas.closest("[data-still]");
       try {
         renderCard(canvas, model, assets, displayArt);
         previous.current = model;
@@ -217,10 +223,12 @@ export function CardPreview({
         report({ model, error: error instanceof Error ? error.message : "Проверь длину текста." });
         return;
       }
+      const enlarged = full.current?.open;
+      if (enlarged) syncFullscreen();
       if (animate) {
         const delta = (model.style - prev.style + templates.length) % templates.length;
         const direction = delta > templates.length / 2 ? -1 : 1;
-        if (delta) {
+        if (delta && !enlarged) {
           const gleam = canvas.parentElement?.querySelector(".iceFlash");
           if (gleam && !canvas.closest("[data-still],[data-lite]"))
             gleam.animate(
@@ -241,7 +249,7 @@ export function CardPreview({
               });
             });
         }
-        if (stack && switched) {
+        if (stack && switched && !enlarged) {
           const poster = canvas.parentElement!;
           poster.getAnimations().filter((a) => !(a instanceof CSSTransition)).forEach((a) => a.cancel());
           poster.animate(
@@ -254,8 +262,9 @@ export function CardPreview({
             { duration: 240, easing: "cubic-bezier(.16,1,.3,1)" },
           );
         }
-        transition = canvas.animate(
-          switched && !stack
+        const surface = enlarged ? full.current!.querySelector(".fullCard")! : canvas;
+        transition = surface.animate(
+          switched && (!stack || enlarged)
             ? [
                 {
                   opacity: 0.7,
@@ -331,7 +340,7 @@ export function CardPreview({
               .filter(Boolean)
               .join(". ")}
         </span>
-        {!invalid && drawn === model && fullDrawn === model && (
+        {(enlargedView || (!invalid && drawn === model && fullDrawn === model)) && (
           <button
             className="expand"
             aria-label="Открыть на весь экран"
@@ -361,14 +370,29 @@ export function CardPreview({
           if (e.target === full.current) full.current.close();
         }}
         onClose={() => {
+          setEnlargedView(false);
           const copy = full.current?.querySelector("canvas");
           if (copy) copy.width = 0;
         }}
       >
+        {stack && enlargedView && <Snow />}
         <button aria-label="Закрыть" onClick={() => full.current?.close()}>
           <Icon name="close" />
         </button>
-        <canvas role="img" aria-label="Открытка" aria-describedby="description" />
+        <div className="fullCard">
+          <canvas role="img" aria-label="Открытка" aria-describedby="description" />
+          <span className="iceMask" aria-hidden="true">
+            {enlargedView && !loading && !invalid && (
+              <span key={drawn?.style} className="iceFlash" />
+            )}
+          </span>
+          {enlargedView && (invalid || loading) && (
+            <div className="veil" role="status">
+              <Flake />
+              {invalid || "Ваша открытка собирается…"}
+            </div>
+          )}
+        </div>
       </dialog>
     </div>
   );
