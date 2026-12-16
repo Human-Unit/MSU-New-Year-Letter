@@ -625,7 +625,7 @@ export default function Page() {
           file={current?.file}
           error={error}
           retry={
-            failed ? reload : artFailed ? retryArt : current?.retry ? () => patch({}) : undefined
+            failed ? reload : artFailed ? retryArt : current?.retry ? () => setModel((prev) => ({ ...prev })) : undefined
           }
           compact
         />
