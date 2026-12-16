@@ -588,3 +588,41 @@ test("card stack prepares adjacent personalised previews and snaps back on a sho
   await expect(page.locator(".stackLeft")).toHaveAttribute("data-style", "0");
   await expect(save(page)).toBeEnabled();
 });
+
+
+test("stack drag reversal, cancelled capture and rapid navigation leave no stale layers", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const expand = button(page, "Открыть на весь экран");
+  await expect(page.locator(".stackRight")).toBeVisible();
+  const box = (await expand.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 45, y, { steps: 5 });
+  await page.mouse.move(x, y, { steps: 5 });
+  await page.mouse.up();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(button(page, "Фирменный")).toHaveAttribute("aria-pressed", "true");
+
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 30, y, { steps: 4 });
+  await expand.evaluate((el) => el.dispatchEvent(new PointerEvent("pointercancel", { pointerId: 1, bubbles: true })));
+  await page.mouse.up();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  for (let i = 0; i < 4; i++) {
+    await button(page, "Следующий стиль").click();
+  }
+  await expect(save(page)).toBeEnabled();
+  await expect(button(page, templates[4].name)).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".stackLeft")).toHaveAttribute("data-style", "3");
+  await expect(page.locator(".stackRight")).toHaveAttribute("data-style", "5");
+  await expect(page.locator(".outgoingCard")).toBeHidden();
+  await expect(page.locator(".cardStack")).not.toHaveAttribute("data-outgoing-side");
+  await expect(page.locator(".stackRight")).toHaveCSS("filter", "blur(0.8px)");
+  await expect(canvas(page)).toHaveCSS("filter", "none");
+  await expand.click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+});

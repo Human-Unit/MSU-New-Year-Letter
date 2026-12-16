@@ -21,7 +21,7 @@ function activePose(dx: number, width: number) {
 const spring = { duration: 300, easing: "cubic-bezier(.18,.85,.32,1.05)" };
 type Gesture = {
   id: number; x: number; y: number; width: number;
-  lastX: number; lastTime: number; velocity: number; axis?: "x" | "y";
+  lastX: number; lastTime: number; velocity: number; maxTravel: number; axis?: "x" | "y";
 };
 
 function reveal(row: HTMLElement, index: number, instant = false) {
@@ -157,24 +157,30 @@ export function CardPreview({
   const motion = useRef<Animation[]>([]);
   const gesture = useRef<Gesture | null>(null);
   const suppressClick = useRef(false);
+  const waiting = useRef(false);
+  const poster = useRef<HTMLDivElement>(null);
 
   function stopMotion() {
     motion.current.forEach((animation) => animation.cancel());
     motion.current = [];
     if (outgoing.current) outgoing.current.hidden = true;
+    poster.current?.removeAttribute("data-outgoing-side");
   }
 
   function resetPose(animate: boolean) {
     const layers = [ref.current, left.current, right.current];
     const starts = layers.map((layer) => layer?.style.transform || "");
+    const filters = layers.map((layer) => layer?.style.filter || "");
     stopMotion();
     layers.forEach((layer, i) => {
       if (!layer) return;
       layer.style.transform = "";
+      layer.style.filter = "";
       const target = i === 0 ? "none" : sidePose(i === 1 ? -1 : 1);
+      const filter = i === 0 ? "none" : "blur(.8px)";
       if (animate && starts[i] && !reduced()) {
         motion.current.push(layer.animate(
-          [{ transform: starts[i] }, { transform: target }],
+          [{ transform: starts[i], filter: filters[i] || filter }, { transform: target, filter }],
           { duration: 340, easing: "cubic-bezier(.18,.86,.34,1.12)" },
         ));
       }
@@ -186,8 +192,12 @@ export function CardPreview({
     const offset = clamp(dx, -width * 0.95, width * 0.95);
     const lift = clamp(Math.abs(offset) / (width * 0.62), 0, 1);
     if (ref.current) ref.current.style.transform = activePose(offset, width);
-    if (left.current) left.current.style.transform = sidePose(-1, offset > 0 ? lift : 0);
-    if (right.current) right.current.style.transform = sidePose(1, offset < 0 ? lift : 0);
+    for (const [layer, side] of [[left.current, -1], [right.current, 1]] as const) {
+      if (!layer) continue;
+      const progress = offset * side < 0 ? lift : 0;
+      layer.style.transform = sidePose(side, progress);
+      layer.style.filter = `blur(${0.8 * (1 - progress)}px)`;
+    }
   }
   function expand() {
     const dialog = full.current!,
@@ -260,14 +270,20 @@ export function CardPreview({
       const old = outgoing.current;
       const incoming = direction > 0 ? right.current : left.current;
       const oldStart = canvas.style.transform || "none";
-      const incomingStart = incoming?.dataset.style === String(model.style)
+      const incomingStart = incoming?.dataset.style === String(model.style) && !incoming.hidden
         ? incoming.style.transform || sidePose(direction)
         : sidePose(direction);
+      const incomingBlur = incoming?.style.filter || "blur(.8px)";
       motion.current.forEach((animation) => animation.cancel());
       motion.current = [];
       canvas.style.transform = "";
-      if (left.current) left.current.style.transform = "";
-      if (right.current) right.current.style.transform = "";
+      for (const layer of [left.current, right.current]) {
+        if (layer) {
+          layer.style.transform = "";
+          layer.style.filter = "";
+        }
+      }
+      poster.current?.removeAttribute("data-outgoing-side");
       if (old) old.hidden = true;
       if (sliding && animate && old) {
         old.width = 540;
@@ -277,13 +293,17 @@ export function CardPreview({
       try {
         renderCard(canvas, model, assets, art);
         previous.current = model;
+        waiting.current = false;
         setDrawn(model);
       } catch (error) {
+        waiting.current = false;
         report({ model, error: error instanceof Error ? error.message : "Проверь длину текста." });
         return;
       }
       if (sliding && animate && old) {
         old.hidden = false;
+        const adjacent = prev && wrap(prev.style + direction) === model.style;
+        if (adjacent) poster.current?.setAttribute("data-outgoing-side", direction > 0 ? "left" : "right");
         exitTransition = old.animate(
           [
             { transform: oldStart, opacity: 1 },
@@ -291,9 +311,12 @@ export function CardPreview({
           ],
           { duration: 280, easing: "cubic-bezier(.2,.68,.3,1)" },
         );
-        exitTransition.onfinish = () => { old.hidden = true; };
+        exitTransition.onfinish = () => {
+          old.hidden = true;
+          poster.current?.removeAttribute("data-outgoing-side");
+        };
         transition = canvas.animate(
-          [{ transform: incomingStart }, { transform: "none" }],
+          [{ transform: incomingStart, filter: incomingBlur }, { transform: "none", filter: "blur(0px)" }],
           spring,
         );
         motion.current = [exitTransition, transition];
@@ -327,6 +350,7 @@ export function CardPreview({
       transition?.cancel();
       exitTransition?.cancel();
       if (outgoing.current) outgoing.current.hidden = true;
+      poster.current?.removeAttribute("data-outgoing-side");
       cancelAnimationFrame(frame);
       clearTimeout(timer);
     };
@@ -336,7 +360,7 @@ export function CardPreview({
   const keepVisible = !!(navigate && drawn && drawn.format === model.format && !invalid);
   return (
     <div className={"stage " + model.format} id="preview" tabIndex={-1}>
-      <div className={navigate ? "poster cardStack" : "poster"}>
+      <div ref={poster} className={navigate ? "poster cardStack" : "poster"}>
         <canvas
           className="activeCard"
           width="1080"
@@ -375,12 +399,16 @@ export function CardPreview({
             aria-haspopup="dialog"
             onPointerDown={(event) => {
               if (!navigate || !event.isPrimary || event.button !== 0) return;
+              if (waiting.current || drawn !== model || gesture.current) {
+                suppressClick.current = true;
+                return;
+              }
               suppressClick.current = false;
               resetPose(false);
               gesture.current = {
                 id: event.pointerId, x: event.clientX, y: event.clientY,
                 width: event.currentTarget.clientWidth,
-                lastX: event.clientX, lastTime: event.timeStamp, velocity: 0,
+                lastX: event.clientX, lastTime: event.timeStamp, velocity: 0, maxTravel: 0,
               };
               event.currentTarget.setPointerCapture(event.pointerId);
             }}
@@ -389,7 +417,8 @@ export function CardPreview({
               if (!from || from.id !== event.pointerId) return;
               const dx = event.clientX - from.x;
               const dy = event.clientY - from.y;
-              if (!from.axis && Math.max(Math.abs(dx), Math.abs(dy)) > 8) {
+              from.maxTravel = Math.max(from.maxTravel, Math.abs(dx), Math.abs(dy));
+              if (!from.axis && from.maxTravel > 8) {
                 from.axis = Math.abs(dx) > Math.abs(dy) * 1.15 ? "x" : "y";
               }
               if (from.axis !== "x") return;
@@ -405,30 +434,42 @@ export function CardPreview({
               gesture.current = null;
               const dx = event.clientX - from.x;
               const dy = event.clientY - from.y;
-              suppressClick.current = Math.max(Math.abs(dx), Math.abs(dy)) > 15;
+              suppressClick.current = Math.max(from.maxTravel, Math.abs(dx), Math.abs(dy)) > 8;
               const velocity = event.timeStamp - from.lastTime < 100 ? from.velocity : 0;
               const horizontal = from.axis !== "y" && Math.abs(dx) > Math.abs(dy) * 1.2;
               const committed = Math.abs(dx) >= Math.min(62, from.width * 0.22) ||
                 (Math.abs(dx) >= 22 && Math.abs(velocity) > 0.45 && Math.sign(velocity) === Math.sign(dx));
               if (horizontal && committed) {
                 suppressClick.current = true;
-                // Hold the drag pose until the new full-resolution card is ready.
-                navigate(dx < 0 ? 1 : -1);
+                const direction = dx < 0 ? 1 : -1;
+                waiting.current = true;
+                // On a cache miss, keep the last complete card centered while
+                // loading. Never leave it half offscreen or accept a stale gesture.
+                if (!cachedArt(wrap(model.style + direction))) resetPose(true);
+                navigate(direction);
               } else resetPose(true);
             }}
-            onPointerCancel={() => {
+            onPointerCancel={(event) => {
+              if (gesture.current?.id !== event.pointerId) return;
+              gesture.current = null;
+              suppressClick.current = true;
+              resetPose(true);
+            }}
+            onLostPointerCapture={(event) => {
+              if (gesture.current?.id !== event.pointerId) return;
               gesture.current = null;
               suppressClick.current = true;
               resetPose(true);
             }}
             onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === " ") suppressClick.current = false;
               if (navigate && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
                 event.preventDefault();
                 navigate(event.key === "ArrowRight" ? 1 : -1);
               }
             }}
-            onClick={(event) => {
-              if (navigate && event.detail !== 0 && suppressClick.current) {
+            onClick={() => {
+              if (navigate && suppressClick.current) {
                 suppressClick.current = false;
                 return;
               }

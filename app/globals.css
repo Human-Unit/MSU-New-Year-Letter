@@ -1503,3 +1503,21 @@ body:has(.received) {
 @media (max-height: 490px) {
   .editor .stage { padding-block: 12px; }
 }
+
+
+/* Swipe stability: the central sheet stays sharp; only the background sheets
+   have a very small depth-of-field effect. No blur is baked into exported PNGs. */
+.editor .cardStack .activeCard,
+.editor .cardStack .outgoingCard { transform-origin: center; }
+.editor .cardStack .expand {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+}
+.editor .cardStack .expand:active { transform: none; }
+.editor .stackNeighbour {
+  filter: blur(.8px);
+  transition: opacity 120ms ease;
+}
+.editor .cardStack[data-outgoing-side="left"] .stackLeft,
+.editor .cardStack[data-outgoing-side="right"] .stackRight { opacity: 0; }
