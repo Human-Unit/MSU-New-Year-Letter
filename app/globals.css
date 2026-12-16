@@ -1449,3 +1449,57 @@ body:has(.received) {
   pointer-events: none;
   z-index: 3;
 }
+
+
+/* Card Stack: only the active canvas is used for export. */
+.editor .stage {
+  padding: 22px 24px 24px;
+  overflow: clip;
+}
+.editor .cardStack {
+  background: transparent;
+  box-shadow: none;
+  isolation: isolate;
+}
+.editor .cardStack .activeCard {
+  position: relative;
+  z-index: 2;
+  background: white;
+  box-shadow: 0 12px 28px #10101024, 0 2px 6px #10101014;
+  transform-origin: 50% 68%;
+}
+.editor .stackNeighbour {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  pointer-events: none;
+  background: white;
+  box-shadow: 0 6px 20px #10101020;
+  transform-origin: center;
+}
+.editor .stackLeft {
+  transform: translate3d(-15%, 3.5%, 0) rotate(-6deg) scale(.91);
+}
+.editor .stackRight {
+  transform: translate3d(15%, 3.5%, 0) rotate(6deg) scale(.91);
+}
+.editor .stackNeighbour[hidden] { display: none; }
+.editor .outgoingCard {
+  z-index: 3;
+  transform-origin: 50% 68%;
+  box-shadow: 0 12px 28px #10101024;
+}
+.editor .cardStack .expand { z-index: 4; }
+.editor .cardStack .veil { z-index: 5; }
+.editor .cardStack .cardPending { z-index: 6; }
+@media (min-width: 760px) {
+  .editor .stage { padding-inline: clamp(30px, 5vw, 66px); }
+}
+@media (max-width: 359px) {
+  .editor .stage { padding-inline: 17px; }
+}
+@media (max-height: 490px) {
+  .editor .stage { padding-block: 12px; }
+}

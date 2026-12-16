@@ -61,7 +61,7 @@ try {
       await p.waitForSelector(".primary:enabled");
       await save(
         t.id + "-" + key,
-        await p.locator(".poster canvas").evaluate((source) => {
+        await p.locator(".poster .activeCard").evaluate((source) => {
           const canvas = document.createElement("canvas");
           canvas.height = 640;
           canvas.width = Math.round((source.width * 640) / source.height);
