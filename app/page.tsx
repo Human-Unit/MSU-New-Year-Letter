@@ -68,7 +68,12 @@ export default function Page() {
   const [open, setOpen] = useState(false);
   const studio = useRef<HTMLElement>(null);
   const confirm = useRef<HTMLDialogElement>(null);
-  const start = useRef<{ x: number; y: number } | null>(null);
+  const start = useRef<{ x: number; y: number; horizontal: boolean } | null>(null);
+  function settleDeck(deck: HTMLElement) {
+    deck.removeAttribute("data-dragging");
+    deck.style.removeProperty("--drag");
+    deck.style.removeProperty("--tilt");
+  }
   const dragY = useRef(0);
   const swiped = useRef(false);
   const desktop = useSyncExternalStore(watchLayout, isDesktop, () => false);
@@ -243,43 +248,46 @@ export default function Page() {
               if (!e.isPrimary || e.button !== 0 || (e.target as Element).closest("dialog,.turn"))
                 return;
               e.currentTarget
-                .querySelectorAll(".poster canvas,.behind,.iceFlash")
+                .querySelectorAll(".poster,.poster canvas,.behind,.iceFlash")
                 .forEach((el) => el.getAnimations().forEach((a) => a.cancel()));
               swiped.current = false;
-              start.current = { x: e.clientX, y: e.clientY };
+              settleDeck(e.currentTarget);
+              start.current = { x: e.clientX, y: e.clientY, horizontal: false };
             }}
             onPointerMove={(e) => {
               if (!start.current || !e.isPrimary) return;
               const dx = e.clientX - start.current.x;
-              if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(e.clientY - start.current.y)) {
+              if (!start.current.horizontal) {
+                if (Math.abs(dx) <= 8 || Math.abs(dx) <= Math.abs(e.clientY - start.current.y)) return;
+                start.current.horizontal = true;
                 e.currentTarget.setPointerCapture(e.pointerId);
                 swiped.current = true;
-                e.currentTarget.style.setProperty(
-                  "--drag",
-                  Math.max(-52, Math.min(dx * 0.5, 52)) + "px",
-                );
+                e.currentTarget.setAttribute("data-dragging", "");
               }
+              const travel = Math.max(-1, Math.min(1, dx / 150));
+              e.currentTarget.style.setProperty("--drag", travel * 64 + "px");
+              e.currentTarget.style.setProperty("--tilt", travel * 14 + "deg");
             }}
             onLostPointerCapture={(e) => {
               // Touch capture first transfers from the expand button to the deck.
               if (e.isPrimary && e.target === e.currentTarget) {
                 start.current = null;
-                e.currentTarget.style.removeProperty("--drag");
+                settleDeck(e.currentTarget);
               }
             }}
             onPointerCancel={(e) => {
               start.current = null;
-              e.currentTarget.style.removeProperty("--drag");
+              settleDeck(e.currentTarget);
             }}
             onPointerUp={(e) => {
               if (!start.current || !e.isPrimary) return;
               const dx = e.clientX - start.current.x;
-              if (Math.abs(dx) > 32 && Math.abs(dx) > Math.abs(e.clientY - start.current.y)) {
+              if (start.current.horizontal && Math.abs(dx) > 32 && Math.abs(dx) > Math.abs(e.clientY - start.current.y)) {
                 swiped.current = true;
                 step(dx < 0 ? 1 : -1);
               }
               start.current = null;
-              e.currentTarget.style.removeProperty("--drag");
+              settleDeck(e.currentTarget);
             }}
             onClickCapture={(e) => {
               if (swiped.current && e.detail && (e.target as Element).closest(".expand"))

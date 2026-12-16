@@ -206,7 +206,8 @@ export function CardPreview({
       const prev = previous.current;
       const switched = prev && (prev.style !== model.style || prev.format !== model.format);
       const changed = prev && !model.custom && message(prev) !== message(model);
-      const animate = (switched || changed) && !reduced();
+      const dragging = !!canvas.closest(".deck[data-dragging]");
+      const animate = (switched || changed) && !reduced() && !dragging;
       try {
         renderCard(canvas, model, assets, displayArt);
         previous.current = model;
@@ -240,8 +241,21 @@ export function CardPreview({
               });
             });
         }
+        if (stack && switched) {
+          const poster = canvas.parentElement!;
+          poster.getAnimations().filter((a) => !(a instanceof CSSTransition)).forEach((a) => a.cancel());
+          poster.animate(
+            [
+              { transform: delta
+                ? `translateX(${direction * 12}%) rotate(${direction * 8}deg) scale(.97)`
+                : "scale(.97)" },
+              { transform: "none" },
+            ],
+            { duration: 240, easing: "cubic-bezier(.16,1,.3,1)" },
+          );
+        }
         transition = canvas.animate(
-          switched
+          switched && !stack
             ? [
                 {
                   opacity: 0.7,
@@ -276,7 +290,7 @@ export function CardPreview({
       cancelAnimationFrame(frame);
       clearTimeout(timer);
     };
-  }, [model, assets, art, displayArt, report]);
+  }, [model, assets, art, displayArt, report, stack]);
 
   const loading = drawn?.style !== model.style || drawn.format !== model.format;
   return (

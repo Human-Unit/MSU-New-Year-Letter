@@ -92,3 +92,33 @@ test("lightweight preview is visible before full artwork and only full canvas ca
   await expect(page.locator(".previewQuality")).toHaveCount(0);
   await expect(page.locator(".expand")).toBeVisible();
 });
+
+
+test("the whole ice card tilts with the finger, reverses and settles without changing style", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Сохранить открытку" })).toBeEnabled();
+  const poster = page.locator(".deck .poster");
+  const bounds = (await poster.boundingBox())!;
+  const x = bounds.x + bounds.width / 2;
+  const y = bounds.y + bounds.height / 2;
+  const tilt = () => poster.evaluate((el) => parseFloat(getComputedStyle(el).rotate));
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 100, y, { steps: 5 });
+  await expect.poll(tilt).toBeGreaterThan(8);
+  await page.mouse.move(x - 100, y, { steps: 8 });
+  await expect.poll(tilt).toBeLessThan(-8);
+  await page.mouse.move(x, y, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(tilt).toBeCloseTo(0, 1);
+  await expect(page.locator(".caption")).toContainText("1 / 14");
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 100, y, { steps: 5 });
+  await expect.poll(tilt).toBe(0);
+  await page.mouse.up();
+  await expect(page.locator(".caption")).toContainText("2 / 14");
+});

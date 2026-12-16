@@ -213,10 +213,20 @@ body:has(.studio) {
 }
 .deck .poster {
   translate: var(--drag, 0px) 0;
-  transition: translate 0.18s ease-out;
+  rotate: var(--tilt, 0deg);
+  transform-origin: 50% 55%;
+  transition: translate 240ms cubic-bezier(.16,1,.3,1), rotate 240ms cubic-bezier(.16,1,.3,1);
 }
-.deck[style] .poster {
+.deck .behind {
+  translate: calc(var(--drag, 0px) * 0.18) 0;
+  transition: translate 240ms cubic-bezier(.16,1,.3,1);
+}
+.deck[data-dragging] :is(.poster, .behind) {
   transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .deck .poster { rotate: 0deg; }
+  .deck .behind { translate: none; }
 }
 .deck canvas {
   border-radius: inherit;
