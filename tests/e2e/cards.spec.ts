@@ -6,7 +6,7 @@ import { greetings } from "../../lib/cards/greetings";
 
 const button = (p: Page, name: string) => p.getByRole("button", { name, exact: true });
 const save = (p: Page) => button(p, "Сохранить открытку");
-const canvas = (p: Page) => p.locator(".poster canvas");
+const canvas = (p: Page) => p.locator(".poster canvas:not(.outgoingCard)");
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
@@ -185,7 +185,7 @@ test("sharing current PNG, cancellation, rejection and unsupported file", async 
         tmp.width = img.width;
         tmp.height = img.height;
         tmp.getContext("2d")!.drawImage(img, 0, 0);
-        const original = document.querySelector<HTMLCanvasElement>(".poster canvas")!;
+        const original = document.querySelector<HTMLCanvasElement>(".poster canvas:not(.outgoingCard)")!;
         document.body.dataset.shared = String(
           tmp.toDataURL() === original.toDataURL() && file.type === "image/png",
         );
@@ -295,7 +295,7 @@ test("random greeting follows the category and leaves the card and draft intact"
 });
 test("motion responds to reduced motion preferences", async ({ page }) => {
   await page.evaluate(() => {
-    const el = document.querySelector<HTMLCanvasElement>(".poster canvas")!;
+    const el = document.querySelector<HTMLCanvasElement>(".poster canvas:not(.outgoingCard)")!;
     const animate = el.animate.bind(el);
     el.animate = (frames, options) => {
       el.dataset.duration = String(typeof options === "object" ? options.duration : options);
@@ -303,7 +303,7 @@ test("motion responds to reduced motion preferences", async ({ page }) => {
     };
   });
   await button(page, "Следующий стиль").click();
-  await expect(canvas(page)).toHaveAttribute("data-duration", "200");
+  await expect(canvas(page)).toHaveAttribute("data-duration", "260");
   await button(page, "Следующее пожелание").click();
   await expect(canvas(page)).toHaveAttribute("data-duration", "145");
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -488,7 +488,7 @@ test("fullscreen uses current pixels, fits the screen and restores focus", async
       await full.evaluate(
         (el) =>
           (el as HTMLCanvasElement).toDataURL() ===
-          document.querySelector<HTMLCanvasElement>(".poster canvas")!.toDataURL(),
+          document.querySelector<HTMLCanvasElement>(".poster canvas:not(.outgoingCard)")!.toDataURL(),
       ),
     ).toBe(true);
     if (index === 1) await button(page, "Закрыть").click();
@@ -549,5 +549,16 @@ test("card-first preview swipes through styles without changing greeting or open
   await expand.focus();
   await page.keyboard.press("ArrowLeft");
   await expect(button(page, "Фирменный")).toHaveAttribute("aria-pressed", "true");
+  await expect(save(page)).toBeEnabled();
+});
+
+
+test("neighbour artwork preloads before navigation", async ({ page }) => {
+  await expect.poll(() => page.evaluate(() =>
+    performance.getEntriesByType("resource").some((entry) =>
+      new URL(entry.name).pathname === "/assets/campus.webp"),
+  )).toBe(true);
+  await button(page, "Следующий стиль").click();
+  await expect(button(page, "Университет")).toHaveAttribute("aria-pressed", "true");
   await expect(save(page)).toBeEnabled();
 });
