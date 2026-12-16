@@ -55,7 +55,7 @@ export const Styles = memo(function Styles({
     const thumbnails = row.querySelectorAll("canvas");
     const paint = (canvas: HTMLCanvasElement, style: number) => {
       const model = { ...initial, style, format };
-      loadArt(style, true)
+      loadArt(style, true, "low")
         .catch(() => loadArt(style))
         .then((art) => {
           if (!active) return;
@@ -137,6 +137,7 @@ export type Result = { model: Model; file?: File; error?: string; retry?: boolea
 export function CardPreview({
   model,
   art,
+  previewArt,
   assets,
   report,
   invalid,
@@ -144,6 +145,7 @@ export function CardPreview({
 }: {
   model: Model;
   art?: Artwork;
+  previewArt?: Artwork;
   assets?: Assets;
   report: (result: Result) => void;
   invalid?: string;
@@ -157,7 +159,7 @@ export function CardPreview({
   const motion = useRef<Animation[]>([]);
   const gesture = useRef<Gesture | null>(null);
   const suppressClick = useRef(false);
-  const waiting = useRef(false);
+  const placeholder = useRef<HTMLDivElement>(null);
   const poster = useRef<HTMLDivElement>(null);
 
   function stopMotion() {
@@ -168,7 +170,7 @@ export function CardPreview({
   }
 
   function resetPose(animate: boolean) {
-    const layers = [ref.current, left.current, right.current];
+    const layers = [ref.current, left.current, right.current, placeholder.current];
     const starts = layers.map((layer) => layer?.style.transform || "");
     const filters = layers.map((layer) => layer?.style.filter || "");
     stopMotion();
@@ -176,8 +178,8 @@ export function CardPreview({
       if (!layer) return;
       layer.style.transform = "";
       layer.style.filter = "";
-      const target = i === 0 ? "none" : sidePose(i === 1 ? -1 : 1);
-      const filter = i === 0 ? "none" : "blur(.8px)";
+      const target = i === 0 || i === 3 ? "none" : sidePose(i === 1 ? -1 : 1);
+      const filter = i === 0 || i === 3 ? "none" : "blur(.8px)";
       if (animate && starts[i] && !reduced()) {
         motion.current.push(layer.animate(
           [{ transform: starts[i], filter: filters[i] || filter }, { transform: target, filter }],
@@ -192,6 +194,7 @@ export function CardPreview({
     const offset = clamp(dx, -width * 0.95, width * 0.95);
     const lift = clamp(Math.abs(offset) / (width * 0.62), 0, 1);
     if (ref.current) ref.current.style.transform = activePose(offset, width);
+    if (placeholder.current) placeholder.current.style.transform = activePose(offset, width);
     for (const [layer, side] of [[left.current, -1], [right.current, 1]] as const) {
       if (!layer) continue;
       const progress = offset * side < 0 ? lift : 0;
@@ -210,17 +213,19 @@ export function CardPreview({
   }
   const previous = useRef<Model | undefined>(undefined);
   const [drawn, setDrawn] = useState<Model>();
+  const [fullDrawn, setFullDrawn] = useState<Model>();
+  const displayArt = art ?? previewArt;
 
   // Keep two actual personalised neighbouring previews ready. Use a half-size
   // canvas and existing decoded full artwork, or the lightweight thumbnail art.
   useLayoutEffect(() => {
-    if (!navigate || !drawn || !assets) return;
+    if (!navigate || !assets) return;
     let active = true;
     const frameIds: number[] = [];
     const prepare = (canvas: HTMLCanvasElement | null, direction: number) => {
       if (!canvas) return;
-      const style = wrap(drawn.style + direction);
-      const next = { ...drawn, style };
+      const style = wrap(model.style + direction);
+      const next = { ...model, style };
       if (canvas.dataset.style !== String(style)) canvas.hidden = true;
       const paint = (images: Artwork) => {
         if (!active) return;
@@ -234,10 +239,10 @@ export function CardPreview({
           canvas.hidden = true;
         }
       };
-      const cached = cachedArt(style);
+      const cached = cachedArt(style) ?? cachedArt(style, true);
       if (cached) paint(cached);
       else {
-        loadArt(style, true).then((images) => {
+        loadArt(style, true, "low").then((images) => {
           if (active) frameIds.push(requestAnimationFrame(() => paint(cachedArt(style) ?? images)));
         }).catch(() => {
           // An optional side layer must never block the active card or export.
@@ -250,10 +255,10 @@ export function CardPreview({
       active = false;
       frameIds.forEach(cancelAnimationFrame);
     };
-  }, [navigate, drawn, assets]);
+  }, [navigate, model, assets]);
 
   useEffect(() => {
-    if (!assets || !art) return;
+    if (!assets || !displayArt) return;
     let active = true;
     let timer: number;
     let transition: Animation | undefined;
@@ -262,11 +267,11 @@ export function CardPreview({
       const canvas = ref.current!;
       const prev = previous.current;
       const switched = prev && (prev.style !== model.style || prev.format !== model.format);
-      const sliding = !!(navigate && prev && prev.style !== model.style && prev.format === model.format);
+      const sliding = !!(navigate && prev && prev.style !== model.style && prev.format === model.format && !gesture.current);
       const forward = prev ? (model.style - prev.style + templates.length) % templates.length : 0;
       const direction = forward <= templates.length / 2 ? 1 : -1;
       const changed = prev && !model.custom && message(prev) !== message(model);
-      const animate = (switched || changed) && !reduced();
+      const animate = (switched || changed) && !reduced() && !gesture.current;
       const old = outgoing.current;
       const incoming = direction > 0 ? right.current : left.current;
       const oldStart = canvas.style.transform || "none";
@@ -276,9 +281,10 @@ export function CardPreview({
       const incomingBlur = incoming?.style.filter || "blur(.8px)";
       motion.current.forEach((animation) => animation.cancel());
       motion.current = [];
-      canvas.style.transform = "";
+      if (!gesture.current) canvas.style.transform = "";
+      if (placeholder.current && !gesture.current) placeholder.current.style.transform = "";
       for (const layer of [left.current, right.current]) {
-        if (layer) {
+        if (layer && !gesture.current) {
           layer.style.transform = "";
           layer.style.filter = "";
         }
@@ -291,12 +297,11 @@ export function CardPreview({
         old.getContext("2d")?.drawImage(canvas, 0, 0, old.width, old.height);
       }
       try {
-        renderCard(canvas, model, assets, art);
+        renderCard(canvas, model, assets, displayArt);
         previous.current = model;
-        waiting.current = false;
         setDrawn(model);
+        if (art) setFullDrawn(model);
       } catch (error) {
-        waiting.current = false;
         report({ model, error: error instanceof Error ? error.message : "Проверь длину текста." });
         return;
       }
@@ -332,6 +337,8 @@ export function CardPreview({
         );
         motion.current = [transition];
       }
+      // A lightweight preview is never allowed to become an exported file.
+      if (!art) return;
       timer = window.setTimeout(
         () => {
           createFile(canvas)
@@ -354,10 +361,10 @@ export function CardPreview({
       cancelAnimationFrame(frame);
       clearTimeout(timer);
     };
-  }, [model, assets, art, report, navigate]);
+  }, [model, assets, art, displayArt, report, navigate]);
 
   const loading = drawn?.style !== model.style || drawn.format !== model.format;
-  const keepVisible = !!(navigate && drawn && drawn.format === model.format && !invalid);
+  const readyForFullscreen = fullDrawn === model && drawn === model && !invalid;
   return (
     <div className={"stage " + model.format} id="preview" tabIndex={-1}>
       <div ref={poster} className={navigate ? "poster cardStack" : "poster"}>
@@ -392,14 +399,14 @@ export function CardPreview({
               .filter(Boolean)
               .join(". ")}
         </span>
-        {!invalid && (drawn === model || keepVisible) && (
+        {(navigate || readyForFullscreen) && (
           <button
             className="expand"
             aria-label="Открыть на весь экран"
             aria-haspopup="dialog"
             onPointerDown={(event) => {
               if (!navigate || !event.isPrimary || event.button !== 0) return;
-              if (waiting.current || drawn !== model || gesture.current) {
+              if (gesture.current) {
                 suppressClick.current = true;
                 return;
               }
@@ -442,10 +449,9 @@ export function CardPreview({
               if (horizontal && committed) {
                 suppressClick.current = true;
                 const direction = dx < 0 ? 1 : -1;
-                waiting.current = true;
-                // On a cache miss, keep the last complete card centered while
-                // loading. Never leave it half offscreen or accept a stale gesture.
-                if (!cachedArt(wrap(model.style + direction))) resetPose(true);
+                // Navigation is independent of the renderer. The next style may
+                // show a placeholder, and further gestures remain available.
+                resetPose(false);
                 navigate(direction);
               } else resetPose(true);
             }}
@@ -473,21 +479,22 @@ export function CardPreview({
                 suppressClick.current = false;
                 return;
               }
-              if (drawn === model) expand();
+              if (readyForFullscreen) expand();
             }}
           >
-            <span>
-              <Icon name="expand" />
-            </span>
+            {readyForFullscreen && <span><Icon name="expand" /></span>}
           </button>
         )}
-        {(invalid || (loading && !keepVisible)) && (
-          <div className="veil">
+        {(invalid || loading) && (
+          <div ref={placeholder} className="veil assemblingCard" aria-live="polite">
             <Flake />
-            {invalid || "Готовим открытку…"}
+            <strong>{invalid || "Ваша открытка собирается…"}</strong>
+            {!invalid && navigate && <small>Можно листать дальше</small>}
           </div>
         )}
-        {loading && keepVisible && <span className="cardPending" role="status">Готовим следующий стиль…</span>}
+        {!invalid && !loading && !readyForFullscreen && navigate && (
+          <span className="cardPending">Готовим полное качество…</span>
+        )}
       </div>
       <dialog
         ref={full}

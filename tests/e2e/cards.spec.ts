@@ -626,3 +626,35 @@ test("stack drag reversal, cancelled capture and rapid navigation leave no stale
   await expand.click();
   await expect(page.getByRole("dialog")).toBeVisible();
 });
+
+
+test("swipe while artwork is unavailable, then export only the last selected card", async ({ page }) => {
+  let release!: () => void;
+  const blocked = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/assets/**/*.webp", async (route) => {
+    await blocked;
+    await route.continue().catch(() => {});
+  });
+  try {
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(page.getByText("Ваша открытка собирается…")).toBeVisible();
+    await expect(save(page)).toBeDisabled();
+    const hit = button(page, "Открыть на весь экран");
+    const box = (await hit.boundingBox())!;
+    const x = box.x + box.width * .75;
+    const y = box.y + box.height * .5;
+    for (let i = 0; i < 3; i++) {
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x - box.width * .55, y, { steps: 4 });
+      await page.mouse.up();
+    }
+    await expect(button(page, templates[3].name)).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByText("Ваша открытка собирается…")).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(save(page)).toBeDisabled();
+  } finally { release(); }
+  await expect(save(page)).toBeEnabled();
+  await expect(page.locator("#description")).toContainText(templates[3].name);
+  await download(page);
+});

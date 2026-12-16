@@ -1521,3 +1521,26 @@ body:has(.received) {
 }
 .editor .cardStack[data-outgoing-side="left"] .stackLeft,
 .editor .cardStack[data-outgoing-side="right"] .stackRight { opacity: 0; }
+
+
+/* Loading must never intercept gestures. The hit target is permanently mounted
+   in the editor, including before the first artwork has decoded. */
+.editor .cardStack .assemblingCard {
+  pointer-events: none;
+  z-index: 4;
+  background: #fff;
+  align-content: center;
+  gap: 12px;
+  padding: 20px;
+  color: var(--blue);
+  box-shadow: 0 8px 24px #10101012;
+}
+.assemblingCard strong { font-size: clamp(15px, 4vw, 21px); line-height: 1.3; }
+.assemblingCard small { font-size: 13px; color: var(--muted); }
+.assemblingCard svg { animation: assemblingPulse 1.8s ease-in-out infinite; }
+@keyframes assemblingPulse {
+  0%, 100% { opacity: .65; transform: scale(.95); }
+  50% { opacity: 1; transform: scale(1.05); }
+}
+.editor .cardStack .expand { z-index: 5; touch-action: pan-y pinch-zoom; }
+.editor .cardStack .cardPending { z-index: 6; pointer-events: none; }
