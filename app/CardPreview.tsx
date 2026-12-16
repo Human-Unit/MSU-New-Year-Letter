@@ -9,7 +9,8 @@ import { Flake, Icon } from "./icons";
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function reveal(row: HTMLElement, index: number, instant = false) {
-  const item = row.children[index] as HTMLElement;
+  const item = row.children[index] as HTMLElement | undefined;
+  if (!item) return;
   const start = item.offsetLeft - 7;
   const end = item.offsetLeft + item.offsetWidth + 7 - row.clientWidth;
   if (start < row.scrollLeft - 1 || end > row.scrollLeft + 1)
@@ -86,21 +87,7 @@ export const Styles = memo(function Styles({
     <>
       <div className="styleHead">
         <h2 id="styles">Стиль открытки</h2>
-        <div className="arrows">
-          <small aria-live="polite" aria-atomic="true" title={templates[selected].name}>
-            <span className="sr">{templates[selected].name}, </span>
-            {selected + 1} / {templates.length}
-          </small>
-          <button
-            aria-label="Предыдущий стиль"
-            onClick={() => choose((selected + templates.length - 1) % templates.length)}
-          >
-            <Icon name="left" />
-          </button>
-          <button aria-label="Следующий стиль" onClick={() => choose((selected + 1) % templates.length)}>
-            <Icon name="right" />
-          </button>
-        </div>
+        <small className="styleHint">{templates.length} вариантов</small>
       </div>
       <div role="group" tabIndex={-1} aria-labelledby="styles" className="strip" ref={strip}>
         {templates.map(({ id, name }, i) => (
@@ -137,15 +124,19 @@ export function CardPreview({
   assets,
   report,
   invalid,
+  navigate,
 }: {
   model: Model;
   art?: Artwork;
   assets?: Assets;
   report: (result: Result) => void;
   invalid?: string;
+  navigate?: (direction: number) => void;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const full = useRef<HTMLDialogElement>(null);
+  const gesture = useRef<{ id: number; x: number; y: number } | null>(null);
+  const suppressClick = useRef(false);
   function expand() {
     const dialog = full.current!,
       src = ref.current!;
@@ -240,7 +231,40 @@ export function CardPreview({
             className="expand"
             aria-label="Открыть на весь экран"
             aria-haspopup="dialog"
-            onClick={expand}
+            onPointerDown={(event) => {
+              if (!navigate || !event.isPrimary || event.button !== 0) return;
+              suppressClick.current = false;
+              gesture.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+              event.currentTarget.setPointerCapture(event.pointerId);
+            }}
+            onPointerUp={(event) => {
+              const from = gesture.current;
+              if (!navigate || !from || from.id !== event.pointerId) return;
+              gesture.current = null;
+              const dx = event.clientX - from.x;
+              const dy = event.clientY - from.y;
+              suppressClick.current = Math.max(Math.abs(dx), Math.abs(dy)) > 15;
+              if (Math.abs(dx) >= 42 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+                navigate(dx < 0 ? 1 : -1);
+              }
+            }}
+            onPointerCancel={() => {
+              gesture.current = null;
+              suppressClick.current = true;
+            }}
+            onKeyDown={(event) => {
+              if (navigate && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+                event.preventDefault();
+                navigate(event.key === "ArrowRight" ? 1 : -1);
+              }
+            }}
+            onClick={(event) => {
+              if (navigate && event.detail !== 0 && suppressClick.current) {
+                suppressClick.current = false;
+                return;
+              }
+              expand();
+            }}
           >
             <span>
               <Icon name="expand" />
