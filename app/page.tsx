@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useState } from "react";
 import { useAssets } from "./useAssets";
 import { initial, formats, type Format, randomGreeting, type Model } from "../lib/cards/model";
@@ -10,8 +11,9 @@ import { CardPreview, Styles, type Result } from "./CardPreview";
 import { Actions } from "./Actions";
 import { Festoon, Icon } from "./icons";
 
+let modeDraft: Model | undefined;
 export default function Page() {
-  const [model, setModel] = useState(initial);
+  const [model, setModel] = useState(() => modeDraft ?? initial);
   const { assets, failed, reload, art, previewArt, artFailed, retryArt } = useAssets(model.style, true);
   const [result, report] = useState<Result>();
   const current = result?.model === model ? result : undefined;
@@ -41,6 +43,7 @@ export default function Page() {
             <p>Создай открытку и поздравь близких</p>
           </div>
         </div>
+        <Link className="createOwn" href="/studio" prefetch={false} onNavigate={() => {modeDraft=model}}>＋ Создать свою</Link>
         <div className="season">
           <span className="council">Студенческий совет ФМГУ</span>
           <Festoon />

@@ -8,6 +8,8 @@ export function Actions({
   file,
   model,
   original,
+  compact,
+  studioLink,
   reset,
   error,
   retry,
@@ -15,6 +17,8 @@ export function Actions({
   file?: File;
   model: Model;
   original?: string;
+  compact?: boolean;
+  studioLink?: () => Promise<string>;
   reset?: () => void;
   error?: string;
   retry?: () => void;
@@ -48,9 +52,13 @@ export function Actions({
     <>
       <div className="dock">
         <fieldset className="actions" disabled={!current} aria-label="Экспорт открытки">
-          <button className="primary" onClick={() => download()}>
+          <button
+            className="primary"
+            aria-label={compact ? "Сохранить открытку" : undefined}
+            onClick={() => download()}
+          >
             <Icon name="save" />
-            {!current && !error ? "Готовим PNG…" : "Сохранить открытку"}
+            {!current && !error ? "Готовим PNG…" : compact ? "Сохранить" : "Сохранить открытку"}
           </button>
           <button
             className="secondary"
@@ -62,7 +70,9 @@ export function Actions({
                   file,
                   url: original
                     ? Promise.resolve(original)
-                    : createLink(model, location.origin).catch(() => ""),
+                    : (studioLink ? studioLink() : createLink(model, location.origin)).catch(
+                        () => "",
+                      ),
                 });
               setOpen(true);
             }}
@@ -93,6 +103,7 @@ export function Actions({
         <ShareMenu
           model={model}
           file={file}
+          studio={!!studioLink}
           link={snapshot.url}
           imageUrl={current!}
           download={download}
@@ -104,6 +115,7 @@ export function Actions({
 }
 
 function ShareMenu({
+  studio,
   model,
   file,
   link,
@@ -113,6 +125,7 @@ function ShareMenu({
 }: {
   model: Model;
   file: File;
+  studio: boolean;
   link: Promise<string>;
   imageUrl: string;
   download: (keepOpen?: boolean) => void;
@@ -170,7 +183,7 @@ function ShareMenu({
       setSharing(false);
     }
   }
-  const links = url ? socialLinks(url, message(model)) : null;
+  const links = url ? socialLinks(url, studio ? "" : message(model)) : null;
   return (
     <dialog
       ref={modal}
@@ -193,16 +206,14 @@ function ShareMenu({
             ? "Готовим ссылку…"
             : url
               ? "Любой с полной ссылкой сможет открыть открытку."
-              : "Не удалось создать ссылку. Открой сайт через HTTPS или отправь PNG."}
+              : studio
+                ? "Для фото и больших композиций используй PNG. Сохрани изображение или отправь его через системное меню."
+                : "Не удалось создать ссылку. Открой сайт через HTTPS или отправь PNG."}
         </p>
         <div className="networks">
           {(["Telegram", "WhatsApp", "Instagram", "Facebook"] as const).map((network) =>
             network === "Instagram" ? (
-              <button
-                key={network}
-                disabled={sharing}
-                onClick={instagramShare}
-              >
+              <button key={network} disabled={sharing} onClick={instagramShare}>
                 <Icon name={network} />
                 {network}
               </button>
@@ -224,7 +235,9 @@ function ShareMenu({
           <div className="igHelp">
             <p>Сохрани PNG и выбери его в Instagram для публикации.</p>
             <div className="igActions">
-              <a href={imageUrl} target="_blank" rel="noopener noreferrer">Открыть PNG</a>
+              <a href={imageUrl} target="_blank" rel="noopener noreferrer">
+                Открыть PNG
+              </a>
               <a href="https://www.instagram.com/" target="_blank" rel="noopener noreferrer">
                 Открыть Instagram
               </a>
@@ -238,8 +251,20 @@ function ShareMenu({
           </button>
           <button onClick={() => download()}>
             <Icon name="save" />
-            Сохранить открытку
+            {studio ? "Сохранить изображение" : "Сохранить открытку"}
           </button>
+          {studio && message(model).trim() && (
+            <button onClick={() => copy(message(model), "Текст скопирован")}>
+              <Icon name="text" />
+              Скопировать текст публикации
+            </button>
+          )}
+          {studio && canShare(file) && (
+            <button onClick={instagramShare}>
+              <Icon name="share" />
+              Системное меню (PNG)
+            </button>
+          )}
         </div>
         <p role="status" className="feedback">
           {info}

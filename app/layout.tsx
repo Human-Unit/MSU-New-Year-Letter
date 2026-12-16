@@ -1,5 +1,7 @@
 import "./globals.css";
 
+export const viewport = { viewportFit: "cover", interactiveWidget: "resizes-content" };
+
 export const metadata = {
   icons: { icon: "/brand/emblem-blue.png" },
   title: "Новогодние открытки 2027 | Студсовет ФМГУ",

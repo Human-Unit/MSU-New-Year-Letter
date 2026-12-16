@@ -1544,3 +1544,8 @@ body:has(.received) {
 }
 .editor .cardStack .expand { z-index: 5; touch-action: pan-y pinch-zoom; }
 .editor .cardStack .cardPending { z-index: 6; pointer-events: none; }
+
+.createOwn { display:flex; padding:10px 14px; min-height:44px; align-items:center; justify-content:center; font-weight:600; background:var(--blue); color:white; border-radius:24px; text-decoration:none; white-space:nowrap; }
+@media(max-width:1050px){.editor .council{display:none}}
+@media(max-width:759px){.editor .season,.editor header p{display:none}.editor h1{font-size:18px}.createOwn{font-size:13px;padding:8px}}
+@media(max-width:365px){.editor h1{font-size:16px}.editor .logo{width:28px}.editor .brand{gap:6px}}

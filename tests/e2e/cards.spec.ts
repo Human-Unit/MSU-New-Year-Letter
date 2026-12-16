@@ -314,6 +314,8 @@ test("motion responds to reduced motion preferences", async ({ page }) => {
 });
 test("responsive, keyboard and focus", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: /Создать свою/ })).toBeFocused();
   for (const format of Object.values(formats)) {
     await page.keyboard.press("Tab");
     await expect(button(page, format.name)).toBeFocused();
