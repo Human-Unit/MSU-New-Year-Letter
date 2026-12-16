@@ -15,7 +15,7 @@ test("touch swipes work before artwork, while encoding and across capture transf
   const gate = new Promise<void>((resolve) => {
     release = resolve;
   });
-  await page.route("**/assets/campus.webp", async (r) => {
+  await page.route(/\/assets\/(?:small\/)?campus\.webp$/, async (r) => {
     await gate;
     await r.continue();
   });
@@ -64,4 +64,31 @@ test("decorative motion can be disabled and reduced motion keeps the scene still
   await expect(scene).toBeHidden();
   await page.getByRole("button", { name: "Включить эффекты" }).click();
   await expect(scene).toBeVisible();
+});
+
+
+test("lightweight preview is visible before full artwork and only full canvas can export", async ({ page }) => {
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/assets/plane.webp", async (r) => {
+    await gate;
+    await r.continue();
+  });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  const save = page.getByRole("button", { name: "Сохранить открытку" });
+  try {
+    await expect(page.locator(".previewQuality")).toBeVisible();
+    await expect(page.locator(".veil")).toHaveCount(0);
+    await expect(page.locator(".poster canvas")).toBeVisible();
+    await expect(save).toBeDisabled();
+    await expect(page.locator(".expand")).toHaveCount(0);
+    await page.getByRole("button", { name: "Следующий стиль" }).click();
+    await expect(page.locator(".caption")).toContainText("Университет");
+    await page.getByRole("button", { name: "Предыдущий стиль" }).click();
+    await expect(page.locator(".previewQuality")).toBeVisible();
+    await expect(save).toBeDisabled();
+  } finally { release(); }
+  await expect(save).toBeEnabled();
+  await expect(page.locator(".previewQuality")).toHaveCount(0);
+  await expect(page.locator(".expand")).toBeVisible();
 });

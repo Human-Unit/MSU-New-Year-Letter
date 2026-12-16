@@ -10,7 +10,7 @@ import { useAssets } from "../../useAssets";
 
 export function Received({ design }: { design: string }) {
   const [card, setCard] = useState<{ model: Model; url: string } | null>();
-  const { assets, failed, reload, art, artFailed, retryArt } = useAssets(card?.model.style);
+  const { assets, failed, reload, art, previewArt, artFailed, retryArt } = useAssets(card?.model.style);
   const [result, report] = useState<Result>();
   useEffect(() => {
     let version = 0;
@@ -55,6 +55,7 @@ export function Received({ design }: { design: string }) {
         <>
           <CardPreview
             art={art}
+            previewArt={previewArt}
             model={card.model}
             assets={assets}
             report={report}

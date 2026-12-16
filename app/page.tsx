@@ -9,6 +9,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import Link from "next/link";
+import { preload } from "react-dom";
 import { useAssets } from "./useAssets";
 import { initial, formats, type Format, randomGreeting, type Model } from "../lib/cards/model";
 import { greetings } from "../lib/cards/greetings";
@@ -40,7 +41,13 @@ const isDesktop = () => matchMedia(desktopQuery).matches;
 let modeDraft: Model | undefined;
 export default function Page() {
   const [model, setModel] = useState(() => modeDraft ?? initial);
-  const { assets, failed, reload, art, artFailed, retryArt } = useAssets(model.style);
+  // Begin critical requests before hydration on the main editor route.
+  preload("/fonts/nt-somic.woff2", { as: "font", type: "font/woff2", crossOrigin: "anonymous" });
+  for (const part of templates[model.style].parts)
+    preload("/assets/small/" + part + ".webp", { as: "image", fetchPriority: "high" });
+  preload("/brand/emblem-blue.png", { as: "image", fetchPriority: "high" });
+  preload("/brand/emblem-light.png", { as: "image", fetchPriority: "high" });
+  const { assets, failed, reload, art, previewArt, artFailed, retryArt } = useAssets(model.style, true);
   const [result, report] = useState<Result>();
   const current = result?.model === model ? result : undefined;
   const patch = useCallback(
@@ -287,6 +294,7 @@ export default function Page() {
             <CardPreview
               stack
               art={art}
+              previewArt={previewArt}
               model={model}
               assets={assets}
               report={report}

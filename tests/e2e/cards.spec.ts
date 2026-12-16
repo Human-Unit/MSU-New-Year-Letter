@@ -584,10 +584,13 @@ test("swipe during loading, dismiss sheet and cancel reset", async ({ page }) =>
   const waiting = new Promise<void>((resolve) => {
     resume = resolve;
   });
-  await page.route("**/assets/campus.webp", async (route) => {
+  await page.route(/\/assets\/(?:small\/)?campus\.webp$/, async (route) => {
     await waiting;
     await route.continue();
   });
+  // Install the gate before any speculative request in this document.
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(save(page)).toBeEnabled();
   const swipe = async () => {
     await page.mouse.move(280, 260);
     await page.mouse.down();

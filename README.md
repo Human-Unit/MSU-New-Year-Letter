@@ -94,3 +94,7 @@ Next.js формирует HTML-метаданные и обложки `/cover/[
 Клиентский редактор использует Konva. Документ, каталог и история до 40 шагов находятся в `lib/studio/model.ts`, сцена в `render.ts`, локальная база и декодирование в `store.ts`. Изображения хранятся отдельно от модели. Добавляя WebP, положите полноразмерную и малую версии в `public/assets` и `public/assets/small`. Идентификаторы используются в ранее созданных ссылках. Параметры, ограничения и хранение черновика описаны в PRODUCT.md.
 
 Проверки — `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, затем `npx playwright test studio.spec.ts --browser=all`. Для полного прогона используйте `npm run test:e2e`. Сборка поднимается тестами на 3277. Для просмотра локальной сборки используйте `npm run start -- --port 3027`. Отдельный Preview собирается в Vercel как Next.js без продакшен-флага.
+
+### Progressive card loading
+
+The ready-card editor preloads the selected lightweight art, font and emblems, then upgrades to full artwork. Decoded assets and complete artwork sets are reused. The editor warms adjacent styles and the rest of the lightweight collection sequentially after the active full card; speculation is skipped with Save-Data or 2G. Gallery paints are spread across frames. PNG export and full-screen preview require the current full-resolution render. The received-card view also uses a lightweight preview but does not preload the collection. No changes to original artwork, card renderer or studio bundles.

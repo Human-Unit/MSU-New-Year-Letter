@@ -1,5 +1,5 @@
 import { memo, useLayoutEffect, useEffect, useRef, useState } from "react";
-import { type Assets, type Artwork, loadArt } from "../lib/cards/assets";
+import { type Assets, type Artwork, loadArt, cachedArt } from "../lib/cards/assets";
 import { credit, formats, initial, message, type Model } from "../lib/cards/model";
 import { renderCard } from "../lib/cards/render";
 import { templates } from "../lib/cards/templates";
@@ -39,14 +39,26 @@ export const Styles = memo(function Styles({
     let active = true;
     const row = strip.current!;
     const thumbnails = row.querySelectorAll("canvas");
+    const queue: (() => void)[] = [];
+    let frame = 0;
+    function flush() {
+      frame = 0;
+      queue.shift()?.();
+      if (active && queue.length) frame = requestAnimationFrame(flush);
+    }
     const paint = (canvas: HTMLCanvasElement, style: number) => {
       const model = { ...initial, style, format };
-      loadArt(style, true)
-        .catch(() => loadArt(style))
+      loadArt(style, true, "low")
+        .catch(() => loadArt(style, false, "low"))
         .then((art) => {
           if (!active) return;
-          renderCard(canvas, model, assets, art);
-          canvas.style.visibility = "visible";
+          queue.push(() => {
+            try {
+              renderCard(canvas, model, assets, art);
+              canvas.style.visibility = "visible";
+            } catch { canvas.style.visibility = "hidden"; }
+          });
+          if (!frame) frame = requestAnimationFrame(flush);
         })
         .catch(() => {
           if (active) canvas.style.visibility = "hidden";
@@ -68,6 +80,8 @@ export const Styles = memo(function Styles({
     return () => {
       active = false;
       observer.disconnect();
+      cancelAnimationFrame(frame);
+      queue.length = 0;
     };
   }, [assets, format, desktop]);
   useLayoutEffect(() => {
@@ -135,7 +149,7 @@ function StackLayer({
   useEffect(() => {
     if (!assets) return;
     let active = true;
-    loadArt(style, true)
+    (cachedArt(style, true) ? Promise.resolve(cachedArt(style, true)!) : loadArt(style, true, "low"))
       .then((parts) => {
         if (active && ref.current)
           renderCard(ref.current, { ...initial, style, format }, assets, parts);
@@ -153,6 +167,7 @@ export type Result = { model: Model; file?: File; error?: string; retry?: boolea
 export function CardPreview({
   model,
   art,
+  previewArt,
   assets,
   report,
   invalid,
@@ -160,6 +175,7 @@ export function CardPreview({
 }: {
   model: Model;
   art?: Artwork;
+  previewArt?: Artwork;
   assets?: Assets;
   report: (result: Result) => void;
   invalid?: string;
@@ -178,8 +194,10 @@ export function CardPreview({
   }
   const previous = useRef<Model | undefined>(undefined);
   const [drawn, setDrawn] = useState<Model>();
+  const [fullDrawn, setFullDrawn] = useState<Model>();
+  const displayArt = art ?? previewArt;
   useEffect(() => {
-    if (!assets || !art) return;
+    if (!assets || !displayArt) return;
     let active = true;
     let timer: number;
     let transition: Animation | undefined;
@@ -190,9 +208,10 @@ export function CardPreview({
       const changed = prev && !model.custom && message(prev) !== message(model);
       const animate = (switched || changed) && !reduced();
       try {
-        renderCard(canvas, model, assets, art);
+        renderCard(canvas, model, assets, displayArt);
         previous.current = model;
         setDrawn(model);
+        if (art) setFullDrawn(model);
       } catch (error) {
         report({ model, error: error instanceof Error ? error.message : "Проверь длину текста." });
         return;
@@ -236,6 +255,8 @@ export function CardPreview({
           { duration: switched ? 220 : 145, easing: "cubic-bezier(.16,1,.3,1)" },
         );
       }
+      // Only the full-resolution artwork can become an exported PNG.
+      if (!art) return;
       timer = window.setTimeout(
         () => {
           createFile(canvas)
@@ -246,7 +267,7 @@ export function CardPreview({
               if (active) report({ model, error: "Не удалось подготовить PNG.", retry: true });
             });
         },
-        animate ? 200 : 120,
+        65,
       );
     });
     return () => {
@@ -255,7 +276,7 @@ export function CardPreview({
       cancelAnimationFrame(frame);
       clearTimeout(timer);
     };
-  }, [model, assets, art, report]);
+  }, [model, assets, art, displayArt, report]);
 
   const loading = drawn?.style !== model.style || drawn.format !== model.format;
   return (
@@ -296,7 +317,7 @@ export function CardPreview({
               .filter(Boolean)
               .join(". ")}
         </span>
-        {!invalid && drawn === model && (
+        {!invalid && drawn === model && fullDrawn === model && (
           <button
             className="expand"
             aria-label="Открыть на весь экран"
@@ -307,6 +328,9 @@ export function CardPreview({
               <Icon name="expand" />
             </span>
           </button>
+        )}
+        {!invalid && !loading && drawn === model && fullDrawn !== model && (
+          <span className="previewQuality" aria-live="polite">Готовим полное качество…</span>
         )}
         {(invalid || loading) && (
           <div className="veil" aria-live={invalid ? undefined : "polite"} aria-hidden={!!invalid}>
