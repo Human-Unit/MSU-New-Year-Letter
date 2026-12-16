@@ -5,13 +5,16 @@ import { openLink } from "../../../lib/cards/link";
 import type { Model } from "../../../lib/cards/model";
 import { CardPreview, type Result } from "../../CardPreview";
 import { Actions } from "../../Actions";
-import { Festoon } from "../../icons";
+import { Icon } from "../../icons";
+import { RecipientScene } from "./RecipientScene";
+import "./recipient.css";
 import { useAssets } from "../../useAssets";
 
 export function Received({ design }: { design: string }) {
   const [card, setCard] = useState<{ model: Model; url: string } | null>();
   const { assets, failed, reload, art, previewArt, artFailed, retryArt } = useAssets(card?.model.style);
   const [result, report] = useState<Result>();
+  const [effects, setEffects] = useState(true);
   useEffect(() => {
     let version = 0;
     function load() {
@@ -40,7 +43,8 @@ export function Received({ design }: { design: string }) {
       ? "Не удалось загрузить иллюстрацию."
       : current?.error;
   return (
-    <main className="received">
+    <main className="received" data-still={!effects || undefined}>
+      <RecipientScene effects={effects} />
       <header>
         <div className="brand">
           <span className="logo" aria-hidden="true" />
@@ -48,7 +52,10 @@ export function Received({ design }: { design: string }) {
         </div>
         <div className="season">
           <span className="council">Студенческий совет ФМГУ</span>
-          <Festoon />
+          <button className="recipientEffects" aria-label={effects ? "Выключить эффекты" : "Включить эффекты"}
+            aria-pressed={effects} onClick={() => setEffects((value) => !value)}>
+            <Icon name="preview" />
+          </button>
         </div>
       </header>
       {card ? (

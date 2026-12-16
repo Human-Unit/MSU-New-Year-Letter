@@ -464,6 +464,16 @@ test("private link, social destinations, clipboard, fresh device and damaged fra
     receiver.on("request", (req) => network.push(req.url() + (req.postData() || "")));
     await receiver.goto(url);
     await expect(save(receiver)).toBeEnabled();
+    await expect(receiver.locator(".recipientScene")).toBeVisible();
+    await expect(receiver.locator(".stage")).toHaveAttribute("data-arrived", "");
+    await expect(receiver.locator(".recipientSnow i")).toHaveCount(42);
+    await button(receiver, "Выключить эффекты").click();
+    await expect(receiver.locator(".recipientSnow")).toBeHidden();
+    await expect(save(receiver)).toBeEnabled();
+    await button(receiver, "Включить эффекты").click();
+    await expect(receiver.locator(".recipientSnow")).toBeVisible();
+    await receiver.emulateMedia({ reducedMotion: "reduce" });
+    await expect(receiver.locator(".recipientSnow")).toBeHidden();
     for (const content of [name, text, sender])
       await expect(receiver.locator("#description")).toContainText(content);
     await expect(receiver.locator("input,select,.strip,.formats,.reset")).toHaveCount(0);
@@ -496,7 +506,7 @@ test("manual copy when clipboard denied", async ({ page }) => {
   await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { value: undefined }));
   await button(page, "Поделиться").click();
   await button(page, "Скопировать ссылку").click();
-  await expect(page.getByLabel("Для копирования")).toHaveValue(/#v1\./);
+  await expect(page.getByLabel("Для копирования")).toHaveValue(/#v2\./);
 });
 test("public Open Graph images have the required dimensions for every design", async ({
   request,

@@ -3,7 +3,7 @@ import { Flake } from "./icons";
 
 const lights = ["#25c7ff", "#ffbb49", "#ff315b", "#16e8bc", "#b88fff", "#ffbb55", "#fb4265"];
 
-function Garland({ strand }: { strand: number }) {
+export function Garland({ strand }: { strand: number }) {
   return (
     <svg viewBox="0 0 350 105" preserveAspectRatio="none">
       <path d="M0 -6 Q175 122 350 -6" fill="none" stroke="#b4cbff" strokeWidth="1.6" />

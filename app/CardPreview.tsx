@@ -397,7 +397,7 @@ export function CardPreview({
           if (copy) copy.width = 0;
         }}
       >
-        {stack && enlargedView && <Snow />}
+        {enlargedView && <Snow />}
         <button aria-label="Закрыть" onClick={() => full.current?.close()}>
           <Icon name="close" />
         </button>
