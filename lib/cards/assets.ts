@@ -43,12 +43,22 @@ function image(src: string) {
   return pending;
 }
 
+const readyArt = new Map<number, Artwork>();
+
+export function cachedArt(style: number) {
+  return readyArt.get(style);
+}
+
 export async function loadArt(style: number, small = false): Promise<Artwork> {
+  const cached = !small && cachedArt(style);
+  if (cached) return cached;
   const entries = await Promise.all(
     templates[style].parts.map(async (key) => {
       const src = "/assets/" + (small ? "small/" : "") + key + ".webp";
       return [key, await image(src)] as const;
     }),
   );
-  return Object.fromEntries(entries);
+  const art = Object.fromEntries(entries);
+  if (!small) readyArt.set(style, art);
+  return art;
 }

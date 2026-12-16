@@ -135,8 +135,23 @@ export function CardPreview({
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const full = useRef<HTMLDialogElement>(null);
+  const outgoing = useRef<HTMLCanvasElement>(null);
+  const dragAnimation = useRef<Animation | undefined>(undefined);
   const gesture = useRef<{ id: number; x: number; y: number } | null>(null);
   const suppressClick = useRef(false);
+  function settleDrag(animate: boolean) {
+    const canvas = ref.current;
+    if (!canvas) return;
+    const transform = canvas.style.transform;
+    canvas.style.transform = "";
+    dragAnimation.current?.cancel();
+    if (animate && transform && !reduced()) {
+      dragAnimation.current = canvas.animate(
+        [{ transform }, { transform: "none" }],
+        { duration: 160, easing: "cubic-bezier(.2,.8,.2,1)" },
+      );
+    }
+  }
   function expand() {
     const dialog = full.current!,
       src = ref.current!;
@@ -153,12 +168,22 @@ export function CardPreview({
     let active = true;
     let timer: number;
     let transition: Animation | undefined;
+    let exitTransition: Animation | undefined;
     const frame = requestAnimationFrame(() => {
       const canvas = ref.current!;
       const prev = previous.current;
       const switched = prev && (prev.style !== model.style || prev.format !== model.format);
+      const sliding = !!(navigate && prev && prev.style !== model.style && prev.format === model.format);
+      const forward = prev ? (model.style - prev.style + templates.length) % templates.length : 0;
+      const direction = forward <= templates.length / 2 ? 1 : -1;
       const changed = prev && !model.custom && message(prev) !== message(model);
       const animate = (switched || changed) && !reduced();
+      const old = outgoing.current;
+      if (sliding && animate && old) {
+        old.width = 540;
+        old.height = formats[model.format].height / 2;
+        old.getContext("2d")?.drawImage(canvas, 0, 0, old.width, old.height);
+      }
       try {
         renderCard(canvas, model, assets, art);
         previous.current = model;
@@ -167,7 +192,19 @@ export function CardPreview({
         report({ model, error: error instanceof Error ? error.message : "Проверь длину текста." });
         return;
       }
-      if (animate) {
+      if (sliding && animate && old) {
+        old.hidden = false;
+        const timing = { duration: 260, easing: "cubic-bezier(.2,.75,.25,1)" };
+        exitTransition = old.animate(
+          [{ transform: "none", opacity: 1 }, { transform: "translateX(" + (-direction * 35) + "%)", opacity: 0 }],
+          timing,
+        );
+        exitTransition.onfinish = () => { old.hidden = true; };
+        transition = canvas.animate(
+          [{ transform: "translateX(" + (direction * 35) + "%)", opacity: 0.35 }, { transform: "none", opacity: 1 }],
+          timing,
+        );
+      } else if (animate) {
         transition = canvas.animate(
           switched
             ? [
@@ -188,18 +225,21 @@ export function CardPreview({
               if (active) report({ model, error: "Не удалось подготовить PNG.", retry: true });
             });
         },
-        animate ? 200 : 120,
+        45,
       );
     });
     return () => {
       active = false;
       transition?.cancel();
+      exitTransition?.cancel();
+      if (outgoing.current) outgoing.current.hidden = true;
       cancelAnimationFrame(frame);
       clearTimeout(timer);
     };
-  }, [model, assets, art, report]);
+  }, [model, assets, art, report, navigate]);
 
   const loading = drawn?.style !== model.style || drawn.format !== model.format;
+  const keepVisible = !!(navigate && drawn && drawn.format === model.format && !invalid);
   return (
     <div className={"stage " + model.format} id="preview" tabIndex={-1}>
       <div className="poster">
@@ -212,6 +252,7 @@ export function CardPreview({
           aria-describedby="description"
           aria-hidden={!!invalid || loading}
         />
+        {navigate && <canvas ref={outgoing} className="outgoingCard" aria-hidden="true" hidden width="0" height="0" />}
         <span className="sr" id="description">
           {drawn &&
             !invalid &&
@@ -226,7 +267,7 @@ export function CardPreview({
               .filter(Boolean)
               .join(". ")}
         </span>
-        {!invalid && drawn === model && (
+        {!invalid && (drawn === model || keepVisible) && (
           <button
             className="expand"
             aria-label="Открыть на весь экран"
@@ -234,8 +275,19 @@ export function CardPreview({
             onPointerDown={(event) => {
               if (!navigate || !event.isPrimary || event.button !== 0) return;
               suppressClick.current = false;
+              dragAnimation.current?.cancel();
               gesture.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
               event.currentTarget.setPointerCapture(event.pointerId);
+            }}
+            onPointerMove={(event) => {
+              const from = gesture.current;
+              if (!from || from.id !== event.pointerId || reduced()) return;
+              const dx = event.clientX - from.x;
+              const dy = event.clientY - from.y;
+              if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.15 && ref.current) {
+                const offset = Math.max(-72, Math.min(72, dx * 0.45));
+                ref.current.style.transform = "translateX(" + offset + "px)";
+              }
             }}
             onPointerUp={(event) => {
               const from = gesture.current;
@@ -245,12 +297,14 @@ export function CardPreview({
               const dy = event.clientY - from.y;
               suppressClick.current = Math.max(Math.abs(dx), Math.abs(dy)) > 15;
               if (Math.abs(dx) >= 42 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+                settleDrag(false);
                 navigate(dx < 0 ? 1 : -1);
-              }
+              } else settleDrag(true);
             }}
             onPointerCancel={() => {
               gesture.current = null;
               suppressClick.current = true;
+              settleDrag(true);
             }}
             onKeyDown={(event) => {
               if (navigate && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
@@ -263,7 +317,7 @@ export function CardPreview({
                 suppressClick.current = false;
                 return;
               }
-              expand();
+              if (drawn === model) expand();
             }}
           >
             <span>
@@ -271,12 +325,13 @@ export function CardPreview({
             </span>
           </button>
         )}
-        {(invalid || loading) && (
+        {(invalid || (loading && !keepVisible)) && (
           <div className="veil">
             <Flake />
             {invalid || "Готовим открытку…"}
           </div>
         )}
+        {loading && keepVisible && <span className="cardPending" role="status">Готовим следующий стиль…</span>}
       </div>
       <dialog
         ref={full}

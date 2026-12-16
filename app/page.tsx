@@ -12,7 +12,7 @@ import { Festoon, Icon } from "./icons";
 
 export default function Page() {
   const [model, setModel] = useState(initial);
-  const { assets, failed, reload, art, artFailed, retryArt } = useAssets(model.style);
+  const { assets, failed, reload, art, artFailed, retryArt } = useAssets(model.style, true);
   const [result, report] = useState<Result>();
   const current = result?.model === model ? result : undefined;
   const patch = useCallback(
