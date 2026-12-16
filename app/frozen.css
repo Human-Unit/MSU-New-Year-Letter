@@ -943,3 +943,31 @@
     }
   }
 }
+
+/* Polish: preserve the winter scene while reducing contrast fluctuations and
+   avoid expensive hover states on touchscreens. */
+.studio .inspector {
+  background-color: #e8f2ffd6;
+}
+.studio :is(.field input, textarea) {
+  background-color: #f8fbffcf;
+}
+.studio .previewQuality {
+  max-width: calc(100% - 12px);
+  white-space: normal;
+  text-align: center;
+  line-height: 1.25;
+}
+.studio .deck[data-dragging] :is(.poster, .fullCard, .behind) {
+  will-change: transform, translate, rotate;
+}
+@media (hover: none) {
+  .studio .tools button:not([aria-pressed="true"]):hover {
+    background: transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .studio :is(.actions button, .turn, .tools button, .createOwn):active {
+    scale: 1;
+  }
+}

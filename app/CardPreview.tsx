@@ -44,7 +44,8 @@ export const Styles = memo(function Styles({
     let frame = 0;
     function flush() {
       frame = 0;
-      queue.shift()?.();
+      // Avoid rendering gallery tiles on the same frames as a live gesture.
+      if (!row.closest(".studio")?.querySelector(".deck[data-dragging]")) queue.shift()?.();
       if (active && queue.length) frame = requestAnimationFrame(flush);
     }
     const paint = (canvas: HTMLCanvasElement, style: number) => {
@@ -188,8 +189,8 @@ export function CardPreview({
   function syncFullscreen() {
     const src = ref.current!;
     const enlarged = full.current!.querySelector("canvas")!;
-    enlarged.width = src.width;
-    enlarged.height = src.height;
+    if (enlarged.width !== src.width) enlarged.width = src.width;
+    if (enlarged.height !== src.height) enlarged.height = src.height;
     enlarged.getContext("2d")!.drawImage(src, 0, 0);
     return enlarged;
   }
@@ -199,6 +200,9 @@ export function CardPreview({
     setEnlargedView(true);
   }
   const previous = useRef<Model | undefined>(undefined);
+  // A quality upgrade is not a new navigation transition.
+  const motion = useRef<Animation[]>([]);
+  useEffect(() => () => motion.current.forEach((animation) => animation.cancel()), []);
   const [drawn, setDrawn] = useState<Model>();
   const [fullDrawn, setFullDrawn] = useState<Model>();
   const displayArt = art ?? previewArt;
@@ -206,14 +210,27 @@ export function CardPreview({
     if (!assets || !displayArt) return;
     let active = true;
     let timer: number;
-    let transition: Animation | undefined;
     const frame = requestAnimationFrame(() => {
       const canvas = ref.current!;
       const prev = previous.current;
       const switched = prev && (prev.style !== model.style || prev.format !== model.format);
       const changed = prev && !model.custom && message(prev) !== message(model);
       const dragging = !!canvas.closest(".deck[data-dragging]");
+      const deck = canvas.closest<HTMLElement>(".deck");
+      const swipe = deck?.dataset.swipeStyle === String(model.style) && !!switched;
+      if (switched && deck) delete deck.dataset.swipeStyle;
       const animate = (switched || changed) && !reduced() && !dragging && !canvas.closest("[data-still]");
+      if (switched || changed || dragging || reduced()) {
+        motion.current.forEach((animation) => animation.cancel());
+        motion.current = [];
+      }
+      function play(element: Element, frames: Keyframe[], duration: number, easing: string) {
+        const animation = element.animate(frames, { duration, easing });
+        motion.current.push(animation);
+        animation.onfinish = animation.oncancel = () => {
+          motion.current = motion.current.filter((item) => item !== animation);
+        };
+      }
       try {
         renderCard(canvas, model, assets, displayArt);
         previous.current = model;
@@ -231,40 +248,37 @@ export function CardPreview({
         if (delta && !enlarged) {
           const gleam = canvas.parentElement?.querySelector(".iceFlash");
           if (gleam && !canvas.closest("[data-still],[data-lite]"))
-            gleam.animate(
+            play(gleam,
               [
                 { transform: "translateX(-110%)", opacity: 0 },
                 { opacity: 0.75, offset: 0.42 },
                 { transform: "translateX(110%)", opacity: 0 },
               ],
-              { duration: 370, easing: "ease-out" },
+              370, "ease-out",
             );
           canvas
             .closest(".stage")
             ?.querySelectorAll(".behind")
             .forEach((layer) => {
-              layer.animate([{ translate: direction * 5 + "% 0" }, { translate: "0 0" }], {
-                duration: 220,
-                easing: "cubic-bezier(.16,1,.3,1)",
-              });
+              if (!swipe) play(layer, [{ translate: direction * 5 + "% 0" }, { translate: "0 0" }],
+                220, "cubic-bezier(.16,1,.3,1)");
             });
         }
-        if (stack && switched && !enlarged) {
+        if (stack && switched && !enlarged && !swipe) {
           const poster = canvas.parentElement!;
-          poster.getAnimations().filter((a) => !(a instanceof CSSTransition)).forEach((a) => a.cancel());
-          poster.animate(
+          play(poster,
             [
               { transform: delta
                 ? `translateX(${direction * 12}%) rotate(${direction * 8}deg) scale(.97)`
                 : "scale(.97)" },
               { transform: "none" },
             ],
-            { duration: 240, easing: "cubic-bezier(.16,1,.3,1)" },
+            240, "cubic-bezier(.16,1,.3,1)",
           );
         }
         const surface = enlarged ? full.current!.querySelector(".fullCard")! : canvas;
-        transition = surface.animate(
-          switched && (!stack || enlarged)
+        play(surface,
+          switched && (!stack || enlarged) && !swipe
             ? [
                 {
                   opacity: 0.7,
@@ -274,8 +288,8 @@ export function CardPreview({
                 },
                 { opacity: 1, transform: "none" },
               ]
-            : [{ opacity: 0.76 }, { opacity: 1 }],
-          { duration: switched ? 220 : 145, easing: "cubic-bezier(.16,1,.3,1)" },
+            : [{ opacity: switched ? 0.94 : 0.86 }, { opacity: 1 }],
+          switched ? 220 : 145, "cubic-bezier(.16,1,.3,1)",
         );
       }
       // Only the full-resolution artwork can become an exported PNG.
@@ -295,7 +309,6 @@ export function CardPreview({
     });
     return () => {
       active = false;
-      transition?.cancel();
       cancelAnimationFrame(frame);
       clearTimeout(timer);
     };

@@ -629,3 +629,22 @@
     background-image: url(/ice/dusk-small.avif);
   }
 }
+
+/* Matching calm glass controls, without glass blur over the working canvas. */
+.builder .mast { background-color: #163878; }
+.builder :is(.tray, .libraryNav) {
+  border-color: #ffffffb3;
+}
+.builder .formatRow, .builder .openSettings {
+  text-shadow: 0 1px 3px #102455;
+}
+.builder :is(.libraryNav button, .tiles button, .samples button, .words button, .layerTools button, .magnify button, .history button, .actions button) {
+  transition: scale 130ms ease-out, background-color 150ms ease-out;
+}
+.builder :is(.libraryNav button, .tiles button, .samples button, .words button, .layerTools button, .magnify button, .history button, .actions button):active:not(:disabled) {
+  scale: .97;
+}
+.builder :is(button, a):focus-visible { outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .builder :is(button, a):active { scale: 1; }
+}

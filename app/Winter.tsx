@@ -74,7 +74,7 @@ export const Winter = memo(function Winter({ effects }: { effects: boolean }) {
       }
     }
     function parallax(e: PointerEvent) {
-      if (move || e.pointerType !== "mouse") return;
+      if (move || e.pointerType !== "mouse" || root.querySelector(".deck[data-dragging]")) return;
       move = requestAnimationFrame(() => {
         node.style.setProperty("--px", (e.clientX / innerWidth - 0.5) * 12 + "px");
         node.style.setProperty("--py", (e.clientY / innerHeight - 0.5) * 8 + "px");

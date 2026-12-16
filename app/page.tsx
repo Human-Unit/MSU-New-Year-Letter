@@ -52,7 +52,9 @@ export default function Page() {
   const [result, report] = useState<Result>();
   const current = result?.model === model ? result : undefined;
   const patch = useCallback(
-    (change: Partial<Model>) => setModel((prev) => ({ ...prev, ...change })),
+    (change: Partial<Model>) => setModel((prev) =>
+      (Object.keys(change) as (keyof Model)[]).every((key) => prev[key] === change[key])
+        ? prev : { ...prev, ...change }),
     [],
   );
   const choose = useCallback((style: number) => patch({ style }), [patch]);
@@ -71,7 +73,11 @@ export default function Page() {
   const deck = useRef<HTMLDivElement>(null);
   const confirm = useRef<HTMLDialogElement>(null);
   const start = useRef<{ x: number; y: number; horizontal: boolean } | null>(null);
+  const dragFrame = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(dragFrame.current), []);
   function settleDeck(deck: HTMLElement) {
+    cancelAnimationFrame(dragFrame.current);
+    dragFrame.current = 0;
     deck.removeAttribute("data-dragging");
     deck.style.removeProperty("--drag");
     deck.style.removeProperty("--tilt");
@@ -85,7 +91,7 @@ export default function Page() {
   const step = (by: number) => {
     const next = (model.style + templates.length + by) % templates.length;
     if (desktop && tool === 0 && next >= 6) setExpanded(true);
-    choose(next);
+    setModel((prev) => ({ ...prev, style: (prev.style + templates.length + by) % templates.length }));
   };
 
   const wheelStep = useEffectEvent(step);
@@ -195,11 +201,15 @@ export default function Page() {
   useEffect(() => {
     const viewport = window.visualViewport;
     if (!viewport) return;
-    function sync() {
-      if (!viewport || viewport.scale !== 1) return;
-      const root = studio.current!;
-      root.style.setProperty("--visible", viewport.height + "px");
-      root.style.setProperty("--offset", viewport.offsetTop + "px");
+    let viewportFrame = 0;
+    function updateViewport() {
+      viewportFrame = 0;
+      if (!viewport || viewport.scale !== 1 || !studio.current) return;
+      const root = studio.current;
+      const visible = viewport.height + "px";
+      const offset = viewport.offsetTop + "px";
+      if (root.style.getPropertyValue("--visible") !== visible) root.style.setProperty("--visible", visible);
+      if (root.style.getPropertyValue("--offset") !== offset) root.style.setProperty("--offset", offset);
       // Keep the sheet still between pointerdown, blur and click on another tool.
       const field = document.activeElement;
       if (viewport.height >= 555) root.removeAttribute("data-typing");
@@ -207,6 +217,9 @@ export default function Page() {
         root.setAttribute("data-typing", "");
         field.scrollIntoView({ block: "nearest" });
       }
+    }
+    function sync() {
+      if (!viewportFrame) viewportFrame = requestAnimationFrame(updateViewport);
     }
     const surfaces = studio.current!.querySelectorAll<HTMLElement>(".handle");
     function stopFling(event: TouchEvent) {
@@ -223,6 +236,7 @@ export default function Page() {
     viewport.addEventListener("scroll", sync);
     document.addEventListener("focusin", sync);
     return () => {
+      cancelAnimationFrame(viewportFrame);
       viewport.removeEventListener("resize", sync);
       viewport.removeEventListener("scroll", sync);
       document.removeEventListener("focusin", sync);
@@ -285,11 +299,9 @@ export default function Page() {
                 (target.closest("dialog") && !target.closest(".fullCard"))
               )
                 return;
-              e.currentTarget
-                .querySelectorAll(".poster,.poster canvas,.behind,.iceFlash,.fullCard")
-                .forEach((el) => el.getAnimations().forEach((a) => a.cancel()));
               swiped.current = false;
-              settleDeck(e.currentTarget);
+              // A simple tap must not interrupt an in-flight transition.
+              delete e.currentTarget.dataset.swipeStyle;
               start.current = { x: e.clientX, y: e.clientY, horizontal: false };
             }}
             onPointerMove={(e) => {
@@ -298,14 +310,22 @@ export default function Page() {
               if (!start.current.horizontal) {
                 if (Math.abs(dx) <= 8 || Math.abs(dx) <= Math.abs(e.clientY - start.current.y)) return;
                 start.current.horizontal = true;
+                e.currentTarget
+                  .querySelectorAll(".poster,.poster canvas,.behind,.iceFlash,.fullCard")
+                  .forEach((el) => el.getAnimations().forEach((a) => a.cancel()));
                 const surface = e.currentTarget.querySelector(".full[open] .fullCard") ?? e.currentTarget;
                 surface.setPointerCapture(e.pointerId);
                 swiped.current = true;
                 e.currentTarget.setAttribute("data-dragging", "");
               }
               const travel = Math.max(-1, Math.min(1, dx / 150));
-              e.currentTarget.style.setProperty("--drag", travel * 64 + "px");
-              e.currentTarget.style.setProperty("--tilt", travel * 14 + "deg");
+              const element = e.currentTarget;
+              cancelAnimationFrame(dragFrame.current);
+              dragFrame.current = requestAnimationFrame(() => {
+                dragFrame.current = 0;
+                element.style.setProperty("--drag", travel * 64 + "px");
+                element.style.setProperty("--tilt", travel * 14 + "deg");
+              });
             }}
             onLostPointerCapture={(e) => {
               // Touch capture first transfers from the expand button to the deck.
@@ -326,7 +346,9 @@ export default function Page() {
               const dx = e.clientX - start.current.x;
               if (start.current.horizontal && Math.abs(dx) > 32 && Math.abs(dx) > Math.abs(e.clientY - start.current.y)) {
                 swiped.current = true;
-                step(dx < 0 ? 1 : -1);
+                const by = dx < 0 ? 1 : -1;
+                e.currentTarget.dataset.swipeStyle = String((model.style + templates.length + by) % templates.length);
+                step(by);
               }
               start.current = null;
               settleDeck(e.currentTarget);

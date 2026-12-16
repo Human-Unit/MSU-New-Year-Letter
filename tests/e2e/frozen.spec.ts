@@ -166,3 +166,19 @@ test("laptop trackpad and mouse switch styles in the deck and fullscreen", async
   await page.keyboard.press("Escape");
   await expect(expand).toBeVisible();
 });
+
+
+test("quick navigation leaves only the latest card and its export", async ({ page }) => {
+  await page.goto("/");
+  const save = page.getByRole("button", { name: "Сохранить открытку" });
+  await expect(save).toBeEnabled();
+  const next = page.getByRole("button", { name: "Следующий стиль" });
+  await next.evaluate((el: HTMLElement) => { for (let i = 0; i < 4; i++) el.click(); });
+  await expect(page.locator(".caption")).toContainText("5 / 14");
+  await expect(save).toBeEnabled();
+  await expect(page.locator(".previewQuality")).toHaveCount(0);
+  await expect.poll(() => page.locator(".poster").evaluate(
+    (el) => el.getAnimations().filter((a) => a.playState === "running").length
+  )).toBe(0);
+  await expect(page.locator(".deck")).not.toHaveAttribute("data-dragging", "");
+});

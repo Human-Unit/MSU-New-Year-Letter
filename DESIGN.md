@@ -289,3 +289,7 @@ components:
 От 920 px слева расположены категории и каталог, справа свойства и слои. На меньших экранах категории внизу, каталог и свойства делят высоту с холстом. Закрытие возвращает полный размер. Верхняя строка сохраняет доступ к отмене, повтору, PNG и отправке. Переход панели 190 мс отключается при reduced motion. Синий контур показывает выделение, розовый пунктир — центр. Все подсказки исключены из экспорта.
 
 [Компьютер](review/custom-desktop.png) · [Телефон](review/custom-mobile.png) · [Каталог](review/custom-library.png)
+
+### Interaction polish
+
+A committed pointer swipe uses the existing CSS settle transition; no second positional entrance is added to the same gesture. Discrete arrow or gallery navigation retains the ice-card entrance. The motion group is replaced on semantic changes, not on resolution upgrades. Pointer position updates and visual viewport events are coalesced per animation frame; gallery drawing and decorative parallax yield during live drags. The free studio uses matching restrained press feedback and a clearer header, with reduced-motion handling. The PNG renderer and illustration files are unchanged.

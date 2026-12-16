@@ -375,8 +375,8 @@ body:has(.studio) {
 }
 @keyframes tool-in {
   from {
-    opacity: 0.4;
-    transform: translateY(6px);
+    opacity: 0.82;
+    transform: translateY(4px);
   }
 }
 @media (max-width: 759px) {
