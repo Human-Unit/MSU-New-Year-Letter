@@ -131,3 +131,46 @@
   white-space: nowrap;
   box-shadow: 0 2px 12px #102c6720;
 }
+
+/* A single welcome on first visible pixels; never wait for the full PNG. */
+.received .arrivalSnow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 2;
+}
+.received .arrivalSnow i {
+  position: absolute;
+  color: #f6fbff;
+  font-size: 17px;
+  font-style: normal;
+  opacity: 0;
+  text-shadow: 0 0 6px #a1d4ff;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .received .stage[data-arrived] .poster {
+    animation: receiveCard 620ms cubic-bezier(.16,1,.3,1) both;
+  }
+  .received .stage[data-arrived] .poster > canvas {
+    animation: none;
+  }
+  .received .stage[data-arrived] .poster .iceFlash {
+    animation: lightSweep 780ms ease-out 80ms;
+  }
+  .received .arrivalSnow i {
+    animation: welcomeSpark 850ms ease-out both;
+  }
+  .received .arrivalSnow i:nth-child(even) {
+    --drift: -40px;
+  }
+}
+@keyframes receiveCard {
+  from { opacity: .2; transform: translateY(16px) scale(.94); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes welcomeSpark {
+  0% { opacity: 0; transform: translateY(12px) scale(.45); }
+  32% { opacity: .9; }
+  100% { opacity: 0; transform: translate(var(--drift, 40px), -48px) scale(.8); }
+}

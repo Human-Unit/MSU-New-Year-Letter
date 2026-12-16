@@ -1,4 +1,4 @@
-import { openLink, createLink, designOf } from "../../lib/cards/link.ts";
+import { openLink, createLink, designOf, compactCode, compactDesign, seal } from "../../lib/cards/link.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { initial, randomGreeting, message, validate, credit } from "../../lib/cards/model.ts";
@@ -82,7 +82,8 @@ test("links carry the chosen values across devices for 14 × 3 variants", async 
         sender: "Я".repeat(40),
       };
       const url = new URL(await createLink(model, "https://example.org"));
-      assert.equal(url.pathname, "/card/" + designOf(model));
+      assert.equal(url.pathname, "/c/" + compactCode(model));
+      assert.equal(compactDesign(compactCode(model)), designOf(model));
       assert.deepEqual(await openLink(designOf(model), url.hash), model);
       assert.notEqual(url.href, await createLink(model, "https://example.org"));
       assert.ok(!decodeURIComponent(url.href).includes(model.recipient));
@@ -103,4 +104,20 @@ test("invalid links, tampering and accidental disclosure of hidden drafts", asyn
   ])
     await assert.rejects(openLink(designOf(model), token));
   await assert.rejects(createLink({ ...model, custom: true, draft: "" }, "https://example.org"));
+});
+
+test("compact presets, original V1 compatibility and shortened links", async () => {
+  for (const [category, group] of greetings.entries())
+    for (const [choice] of group.items.entries()) {
+      const model = { ...initial, category, choice };
+      const url = new URL(await createLink(model, "https://example.org"));
+      assert.ok(url.href.length < 110);
+      assert.deepEqual(await openLink(designOf(model), url.hash), model);
+    }
+  const design = designOf(initial);
+  const legacy = "#v1." + await seal(design, new TextEncoder().encode(
+    JSON.stringify([message(initial), "", "", false])));
+  assert.deepEqual(await openLink(design, legacy), initial);
+  assert.equal(compactDesign("z2"), null);
+  assert.equal(compactDesign("a3"), null);
 });

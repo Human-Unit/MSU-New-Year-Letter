@@ -316,7 +316,8 @@ export function CardPreview({
 
   const loading = drawn?.style !== model.style || drawn.format !== model.format;
   return (
-    <div className={"stage " + model.format} id="preview" tabIndex={-1}>
+    <div className={"stage " + model.format} id="preview" tabIndex={-1}
+      data-arrived={!stack && !loading && !invalid ? "" : undefined}>
       {stack &&
         [-1, 1].map((by) => {
           const style = (model.style + templates.length + by) % templates.length;
@@ -337,7 +338,7 @@ export function CardPreview({
           aria-hidden={!!invalid || loading}
         />
         <span className="iceMask" aria-hidden="true">
-          {stack && <span className="iceFlash" />}
+          <span className="iceFlash" />
         </span>
         <span className="sr" id="description">
           {drawn &&
@@ -375,6 +376,14 @@ export function CardPreview({
           </div>
         )}
       </div>
+      {!stack && !loading && !invalid && (
+        <div className="arrivalSnow" aria-hidden="true">
+          {Array.from({ length: 12 }, (_, i) => (
+            <i key={i} style={{ left: (15 + (i * 29) % 70) + "%", top: (18 + (i * 17) % 65) + "%",
+              animationDelay: (i % 4) * 60 + "ms" }}>✦</i>
+          ))}
+        </div>
+      )}
       <dialog
         ref={full}
         className="full"

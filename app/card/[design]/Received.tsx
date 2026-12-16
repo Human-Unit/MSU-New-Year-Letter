@@ -54,6 +54,7 @@ export function Received({ design }: { design: string }) {
       {card ? (
         <>
           <CardPreview
+            key={card.url}
             art={art}
             previewArt={previewArt}
             model={card.model}

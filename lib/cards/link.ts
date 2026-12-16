@@ -1,6 +1,20 @@
 import { formats, initial, message, validate, type Format, type Model } from "./model.ts";
 import { templates } from "./templates.ts";
 import { greetings } from "./greetings.ts";
+import { greetings as v2Greetings } from "./greetings-v2.ts";
+
+// These identifiers are permanent wire-format values, not UI ordering.
+const compactStyles = ["cobalt", "campus", "winter", "festive", "postcard", "typography",
+  "collage", "polaris", "moon", "bridge", "silver", "airmail", "rhythm", "flight"] as const;
+const compactFormats = ["stories", "post", "square"] as const;
+export function compactDesign(code: string) {
+  if (!/^[0-9a-d][0-2]$/.test(code)) return null;
+  return compactStyles[parseInt(code[0], 36)] + "-" + compactFormats[Number(code[1])];
+}
+export function compactCode(m: Model) {
+  return compactStyles.findIndex((id) => id === templates[m.style].id).toString(36)
+    + compactFormats.indexOf(m.format);
+}
 
 // The public route contains only catalog identifiers. Never send the fragment to the cover renderer.
 export function designOf(m: Model) {
@@ -34,8 +48,11 @@ const aad = (design: string) => encoder.encode("fmgu-2027/1/" + design);
 export async function createLink(m: Model, origin: string) {
   if (validate(m)) throw Error("invalid");
   const design = designOf(m);
-  const snapshot = encoder.encode(JSON.stringify([message(m), m.recipient, m.sender, m.custom]));
-  return new URL("/card/" + design + "#v1." + (await seal(design, snapshot)), origin).href;
+  const preset = v2Greetings.flatMap((group) => group.items).indexOf(message(m));
+  const fields: (string | number)[] = [!m.custom && preset >= 0 ? preset : message(m), m.recipient, m.sender];
+  while (fields.length > 1 && fields.at(-1) === "") fields.pop();
+  const snapshot = encoder.encode(JSON.stringify(fields));
+  return new URL("/c/" + compactCode(m) + "#v2." + (await sealCompact(design, snapshot)), origin).href;
 }
 export async function seal(design: string, snapshot: Uint8Array<ArrayBuffer>) {
   if (snapshot.length > 8192) throw Error("size");
@@ -56,8 +73,10 @@ export async function seal(design: string, snapshot: Uint8Array<ArrayBuffer>) {
 
 export async function openLink(design: string, hash: string): Promise<Model> {
   const settings = parseDesign(design);
-  if (!settings || !hash.startsWith("#v1.")) throw Error("link");
-  const fields = await unseal(design, hash.slice(4));
+  if (!settings) throw Error("link");
+  const fields = hash.startsWith("#v1.") ? await unseal(design, hash.slice(4))
+    : hash.startsWith("#v2.") ? await openCompact(design, hash.slice(4))
+    : null;
   if (!Array.isArray(fields) || fields.length !== 4) throw Error("fields");
   const [text, recipient, sender, custom] = fields;
   if (
@@ -82,6 +101,69 @@ export async function openLink(design: string, hash: string): Promise<Model> {
   }
   if (validate(model)) throw Error("invalid");
   return model;
+}
+
+// V2 keeps a 128-bit random AES key in the fragment, plus a fresh 96-bit IV.
+const aad2 = (design: string) => encoder.encode("fmgu-2027/2/" + design);
+async function sealCompact(design: string, snapshot: Uint8Array<ArrayBuffer>) {
+  if (snapshot.length > 8192) throw Error("size");
+  const raw = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt"]);
+  // Compress custom text only when this actually saves bytes, with a raw fallback.
+  let body = snapshot;
+  let flag = 0;
+  if (snapshot.length >= 80 && typeof CompressionStream !== "undefined") {
+    try {
+      const compressed = new Uint8Array(await new Response(
+        new Blob([snapshot]).stream().pipeThrough(new CompressionStream("deflate"))
+      ).arrayBuffer());
+      if (compressed.length < snapshot.length) { body = compressed; flag = 1; }
+    } catch { /* Older browsers can still produce uncompressed V2 links. */ }
+  }
+  const payload = new Uint8Array(body.length + 1);
+  payload[0] = flag;
+  payload.set(body, 1);
+  const data = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: aad2(design) }, key, payload);
+  const bytes = new Uint8Array(28 + data.byteLength);
+  bytes.set(raw); bytes.set(iv, 16); bytes.set(new Uint8Array(data), 28);
+  return encode(bytes);
+}
+
+async function openCompact(design: string, token: string) {
+  if (!/^[A-Za-z0-9_-]{62,12000}$/.test(token)) throw Error("link");
+  const bytes = Uint8Array.from(atob(token.replaceAll("-", "+").replaceAll("_", "/")), (c) => c.charCodeAt(0));
+  if (encode(bytes) !== token || bytes.length < 46) throw Error("encoding");
+  const key = await crypto.subtle.importKey("raw", bytes.slice(0, 16), "AES-GCM", false, ["decrypt"]);
+  const payload = new Uint8Array(await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv: bytes.slice(16, 28), additionalData: aad2(design) }, key, bytes.slice(28),
+  ));
+  let body = payload.slice(1);
+  if (payload[0] === 1) {
+    const reader = new Blob([body]).stream().pipeThrough(new DecompressionStream("deflate")).getReader();
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    try {
+      while (true) {
+        const part = await reader.read();
+        if (part.done) break;
+        size += part.value.length;
+        if (size > 8192) { await reader.cancel(); throw Error("size"); }
+        chunks.push(part.value);
+      }
+    } finally { reader.releaseLock(); }
+    body = new Uint8Array(size);
+    let offset = 0;
+    for (const chunk of chunks) { body.set(chunk, offset); offset += chunk.length; }
+  } else if (payload[0] !== 0) throw Error("version");
+  if (body.length > 8192) throw Error("size");
+  const fields: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(body));
+  if (!Array.isArray(fields) || fields.length < 1 || fields.length > 3) throw Error("fields");
+  const [value, recipient = "", sender = ""] = fields;
+  const preset = typeof value === "number" && Number.isInteger(value) && value >= 0;
+  const text = preset ? v2Greetings.flatMap((group) => group.items)[value] : value;
+  if (typeof text !== "string") throw Error("fields");
+  return [text, recipient, sender, !preset];
 }
 
 export async function unseal(design: string, token: string) {

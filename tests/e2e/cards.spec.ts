@@ -435,7 +435,7 @@ test("private link, social destinations, clipboard, fresh device and damaged fra
   await button(page, "Поделиться").click();
   await button(page, "Скопировать ссылку").click();
   const url = (await page.locator("body").getAttribute("data-clip"))!;
-  expect(url).toContain("/card/campus-square#v1.");
+  expect(url).toContain("/c/12#v2.");
   expect(decodeURIComponent(url)).not.toContain(name);
   for (const [network, host, param] of [
     ["Telegram", "t.me", "url"],

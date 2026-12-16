@@ -293,3 +293,7 @@ components:
 ### Interaction polish
 
 A committed pointer swipe uses the existing CSS settle transition; no second positional entrance is added to the same gesture. Discrete arrow or gallery navigation retains the ice-card entrance. The motion group is replaced on semantic changes, not on resolution upgrades. Pointer position updates and visual viewport events are coalesced per animation frame; gallery drawing and decorative parallax yield during live drags. The free studio uses matching restrained press feedback and a clearer header, with reduced-motion handling. The PNG renderer and illustration files are unchanged.
+
+### Ледяное письмо и компактные ссылки
+
+При первом появлении пикселей на странице получателя — одно появление открытки (620 мс), ледяной блик и короткие искры. Не задерживает показ, экспорт или чтение; reduced motion убирает движение. Старые /card/<design>#v1. и #s1. остаются рабочими. Новая ссылка /c/<code>#v2. использует неизменяемые коды стилей и словарь пожеланий, AES-GCM с 128-битным случайным ключом, 96-битным IV и опциональным deflate только для сокращения размера. Весь ключ и ciphertext остаются во фрагменте; сервер получает только код стиля и формата. Сжатие не гарантирует короткий адрес для произвольного текста. Не менять словарь greetings-v2.ts; для новой редакции каталога создавать новую версию. Никакого серверного хранилища.
