@@ -1,0 +1,67 @@
+import { expect, test } from "@playwright/test";
+test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+test("touch swipes work before artwork, while encoding and across capture transfer", async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium", "CDP touch events");
+  await page.addInitScript(() => {
+    const encode = HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob = function (callback, type, quality) {
+      window.setTimeout(() => encode.call(this, callback, type, quality), 520);
+    };
+  });
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/assets/campus.webp", async (r) => {
+    await gate;
+    await r.continue();
+  });
+  await page.goto("/");
+  const client = await page.context().newCDPSession(page);
+  const swipe = async () => {
+    await client.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x: 264, y: 280 }],
+    });
+    for (let x = 240; x >= 90; x -= 30)
+      await client.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{ x, y: 282 }],
+      });
+    await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  };
+  const save = page.getByRole("button", { name: "Сохранить открытку" });
+  await expect(save).toBeEnabled();
+  try {
+    await swipe();
+    await expect(page.locator(".veil")).toHaveText("Ваша открытка собирается…");
+    await expect(save).toBeDisabled();
+    await swipe();
+    await expect(page.locator(".caption")).toContainText("Зимняя ночь");
+    await expect(page.locator(".expand")).toBeVisible();
+    await expect(save).toBeDisabled();
+    await swipe();
+    await expect(page.locator(".caption")).toContainText("4 / 14");
+  } finally {
+    release();
+  }
+  await expect(save).toBeEnabled();
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+});
+test("decorative motion can be disabled and reduced motion keeps the scene still", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const scene = page.locator(".winterScene");
+  await expect(scene).toBeVisible();
+  expect(await scene.evaluate((n) => n.getAnimations({ subtree: true }).length)).toBe(0);
+  await page.getByRole("button", { name: "Ещё" }).click();
+  await page.getByRole("button", { name: "Выключить эффекты" }).click();
+  await expect(scene).toBeHidden();
+  await page.getByRole("button", { name: "Включить эффекты" }).click();
+  await expect(scene).toBeVisible();
+});

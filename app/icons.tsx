@@ -1,4 +1,9 @@
 const paths = {
+  gallery: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
+  type: "M4 7V4h16v3M12 4v16m-4 0h8",
+  signature: "M3 18c6-3 12-16 8-15S3 23 11 15s-1 5 5 1q3-2 5-1M3 21h18",
+  format: "M7 3H3v4m14-4h4v4M3 17v4h4m10 0h4v-4M8 6h8v12H8z",
+  more: "M5 12h.1M12 12h.1M19 12h.1",
   expand: "M9 4H4v5M15 4h5v5M4 15v5h5m6 0h5v-5",
   close: "M5 5l14 14M19 5L5 19",
   link: "M10 13a4.5 4.5 0 0 0 6.7.25L20 10a4.5 4.5 0 1 0-6.4-6.4L11.8 5.5M14 11a4.5 4.5 0 0 0-6.7-.25L4 14a4.5 4.5 0 0 0 6.4 6.4l1.8-1.9",

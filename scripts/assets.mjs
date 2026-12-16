@@ -22,30 +22,24 @@ const widths = {
   moon: 1080,
   bridge: 1080,
 };
-// Use the original B panoramas directly. Stop above the first line of lettering.
-const panels = {
-  moon: { from: "campus", height: 1018 },
-  bridge: { from: "winter", height: 1046 },
-};
+const revised = new Set(["campus", "moon", "bridge"]);
 const metadata = {};
 await mkdir("public/assets/small", { recursive: true });
 const files = await readdir("design/sources");
 for (const [key, width] of Object.entries(widths)) {
-  const panel = panels[key];
-  if (!panel && !files.includes(key + ".png")) {
+  const source = key + (revised.has(key) ? "-winter.png" : ".png");
+  if (!files.includes(source)) {
     console.error("Missing source", key);
     process.exitCode = 1;
     continue;
   }
-  const input = sharp(
-    panel ? "design/references/" + panel.from + "/B.png" : "design/sources/" + key + ".png",
-  );
+  const input = sharp("design/sources/" + source);
   const info = await input.metadata();
   let left = 0,
     top = 0,
     right = info.width - 1,
-    bottom = (panel?.height ?? info.height) - 1;
-  if (!panel && info.hasAlpha) {
+    bottom = info.height - 1;
+  if (info.hasAlpha) {
     const alpha = await input.clone().extractChannel("alpha").raw().toBuffer();
     let l = right,
       t = bottom,
@@ -73,7 +67,10 @@ for (const [key, width] of Object.entries(widths)) {
       .clone()
       .extract(area)
       .resize({ width: small ? Math.ceil(width * 0.3) : width, withoutEnlargement: true })
-      .webp({ quality: small ? 77 : key === "paper" ? 84 : 91, alphaQuality: small ? 85 : 98 })
+      .webp({
+        quality: small ? 77 : revised.has(key) || key === "paper" ? 84 : 91,
+        alphaQuality: small ? 85 : 98,
+      })
       .toFile(name);
     const { width: w, height: h, size } = output;
     metadata[key][small ? "small" : "full"] = { width: w, height: h, size };

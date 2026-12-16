@@ -5,9 +5,8 @@ export type Assets = {
   light: HTMLImageElement;
 };
 
-async function decodeImage(src: string, priority: "high" | "auto" | "low" = "auto") {
+async function decodeImage(src: string) {
   const image = new Image();
-  image.fetchPriority = priority;
   image.src = src;
   await image.decode();
   return image;
@@ -33,10 +32,10 @@ export async function loadAssets(): Promise<Assets> {
 
 export type Artwork = Partial<Record<Part, HTMLImageElement>>;
 const cache = new Map<string, Promise<HTMLImageElement>>();
-function image(src: string, priority: "high" | "auto" | "low" = "auto") {
+function image(src: string) {
   const cached = cache.get(src);
   if (cached) return cached;
-  const pending = decodeImage(src, priority).catch((error) => {
+  const pending = decodeImage(src).catch((error) => {
     cache.delete(src);
     throw error;
   });
@@ -44,25 +43,12 @@ function image(src: string, priority: "high" | "auto" | "low" = "auto") {
   return pending;
 }
 
-const readyArt = new Map<number, Artwork>();
-const smallArt = new Map<number, Artwork>();
-
-export function cachedArt(style: number, small = false) {
-  return (small ? smallArt : readyArt).get(style);
-}
-
-export async function loadArt(
-  style: number, small = false, priority: "high" | "auto" | "low" = "auto",
-): Promise<Artwork> {
-  const cached = cachedArt(style, small);
-  if (cached) return cached;
+export async function loadArt(style: number, small = false): Promise<Artwork> {
   const entries = await Promise.all(
     templates[style].parts.map(async (key) => {
       const src = "/assets/" + (small ? "small/" : "") + key + ".webp";
-      return [key, await image(src, priority)] as const;
+      return [key, await image(src)] as const;
     }),
   );
-  const art = Object.fromEntries(entries);
-  (small ? smallArt : readyArt).set(style, art);
-  return art;
+  return Object.fromEntries(entries);
 }

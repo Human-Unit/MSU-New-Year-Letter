@@ -129,16 +129,20 @@ export function compose(c: Pen, style: Style, assets: Assets, art: Artwork, h: n
       const heading = campus ? blue : ink,
         year = campus ? red : blue;
       if (story) {
-        const artH = Math.min(edge - (campus ? 314 : 399), (1080 * picture.height) / picture.width);
-        const w = (artH * picture.width) / picture.height;
-        c.fillStyle = blue;
-        c.fillRect(0, 0, 1080, artH);
-        c.drawImage(picture, (1080 - w) / 2, 0, w, artH);
+        // Keep the skyline and the waterline in frame as the message grows.
+        const artH = Math.min(1080, edge - 292);
+        const crop = (1080 - artH) * (campus ? 0.48 : 0.65);
+        c.save();
+        c.beginPath();
+        c.rect(0, 0, 1080, artH);
+        c.clip();
+        c.drawImage(picture, 0, -crop, 1080, 1080);
+        c.restore();
         brand(true);
         const room = edge - artH;
-        if (campus) {
-          type("С Новым годом!", 98, artH + 35, 888, room * 0.31, blue);
-          type("2027", 99, artH + room * 0.43, 685, room * 0.46, red);
+        if (campus || room < 350) {
+          type("С Новым годом!", 98, artH + 30, 884, room * 0.31, heading);
+          type("2027", 99, artH + room * 0.43, 685, room * 0.46, year);
         } else {
           const size = room * 0.221;
           headline(99, artH + 21, 900, size, heading);
@@ -147,18 +151,18 @@ export function compose(c: Pen, style: Style, assets: Assets, art: Artwork, h: n
       } else {
         const top = 156;
         const available = edge - top - 44;
-        const w = Math.min(square ? 512 : 566, (available * picture.width) / picture.height);
-        const cx = campus ? 60 + w / 2 : 1020 - w / 2;
+        const w = Math.min(square ? 492 : 532, available);
+        const cx = campus ? 84 + w / 2 : 996 - w / 2;
         const y = top + available / 2;
         image(artKey, cx, y, w, available);
-        const x = campus ? w + 102 : 76;
-        const tw = 916 - w;
-        const size = Math.min(tw / 5.3, available / 4.5);
+        const x = campus ? w + 126 : 84;
+        const tw = 870 - w;
+        const size = Math.min(tw / 4.85, available / 4.5);
         const label = y - 2.09 * size;
         headline(x, label, tw, size, heading);
         type("2027", x, label + size * 2.51, tw, size * 1.61, year);
         c.fillStyle = year;
-        c.fillRect(98, edge - 24, 884, 4);
+        c.fillRect(84, edge - 26, 912, 4);
       }
       return (edge + end - total) / 2;
     }
@@ -350,22 +354,22 @@ export function compose(c: Pen, style: Style, assets: Assets, art: Artwork, h: n
       const boundary = bottom - Math.max(total, story ? 417 : square ? 307 : 330);
       const side = square || boundary < 730;
       let yearY: number, yearH: number;
-      const center = side ? 262 : 540;
+      const center = side ? 268 : 540;
       if (side) {
         const size = Math.min(80, (boundary - 166) / 3.7);
         const offset = Math.max(148, (boundary + 145 - size * 3.5) / 2);
-        headline(52, offset, 432, size, blue, true);
+        headline(76, offset, 384, size, blue, true);
         yearY = offset + size * 2.5;
         yearH = size * 0.95;
-        image("campus", 776, (boundary + 138) / 2, 600, boundary - 148);
+        image("campus", 759, (boundary + 132) / 2, 560, boundary - 178);
       } else {
         const y = story ? 230 : 150;
-        const size = Math.min(story ? 142 : 106, (boundary - y) * 0.13);
+        const size = Math.min(story ? 142 : 106, (boundary - y) * (story ? 0.13 : 0.115));
         headline(98, y, 884, size, blue, true);
         yearY = y + size * 2.48;
         yearH = size * 0.81;
         const artY = yearY + yearH + 24;
-        image("campus", 540, (artY + boundary) / 2, 1056, boundary - artY);
+        image("campus", 540, (artY + boundary - 22) / 2, 1024, boundary - artY - 22);
       }
       type("2027", center - 2 * yearH, yearY, 4 * yearH, yearH, ink, true);
       c.fillStyle = red;

@@ -8,14 +8,16 @@ export function Actions({
   file,
   model,
   original,
-  reset,
+  studioLink,
+  compact,
   error,
   retry,
 }: {
   file?: File;
   model: Model;
   original?: string;
-  reset?: () => void;
+  studioLink?: () => Promise<string>;
+  compact?: boolean;
   error?: string;
   retry?: () => void;
 }) {
@@ -35,22 +37,45 @@ export function Actions({
 
   const [open, setOpen] = useState(false);
   const [snapshot, setSnapshot] = useState<{ file: File; url: Promise<string> }>();
-  function download(keepOpen = false) {
+  const burst = useRef<HTMLSpanElement>(null);
+  function download() {
     if (!current || !file) return;
     const link = document.createElement("a");
     link.href = current;
     link.download = file.name;
     link.click();
-    setNotice({ file, message: "Если файл не скачался, открой PNG и сохрани изображение." });
-    if (!keepOpen) setOpen(false);
+    const spark = burst.current;
+    if (
+      spark &&
+      !spark.closest("[data-still]") &&
+      !matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      spark.getAnimations().forEach((a) => a.cancel());
+      spark.animate(
+        [
+          { transform: "translateY(0) scale(.6)", opacity: 0 },
+          { opacity: 1, offset: 0.3 },
+          { transform: "translateY(-24px) scale(1.12)", opacity: 0 },
+        ],
+        { duration: 620, easing: "ease-out" },
+      );
+    }
+    setNotice({
+      file,
+      message: "PNG готов. Если файл не скачался, открой PNG и сохрани изображение.",
+    });
+    setOpen(false);
   }
   return (
     <>
       <div className="dock">
         <fieldset className="actions" disabled={!current} aria-label="Экспорт открытки">
-          <button className="primary" onClick={() => download()}>
+          <button className="primary" aria-label="Сохранить открытку" onClick={download}>
+            <span aria-hidden="true" ref={burst} className="savedSpark">
+              ✦ ˚ ✧
+            </span>
             <Icon name="save" />
-            {!current && !error ? "Готовим PNG…" : "Сохранить открытку"}
+            {!current && !error ? "Готовим PNG…" : compact ? "Сохранить" : "Сохранить открытку"}
           </button>
           <button
             className="secondary"
@@ -62,7 +87,9 @@ export function Actions({
                   file,
                   url: original
                     ? Promise.resolve(original)
-                    : createLink(model, location.origin).catch(() => ""),
+                    : (studioLink ? studioLink() : createLink(model, location.origin)).catch(
+                        () => "",
+                      ),
                 });
               setOpen(true);
             }}
@@ -71,11 +98,7 @@ export function Actions({
             <span>Поделиться</span>
           </button>
         </fieldset>
-        {reset && (
-          <button className="reset" aria-label="Сбросить" title="Сбросить" onClick={reset}>
-            <Icon name="reset" />
-          </button>
-        )}
+
         <div id="status" role="status" className={error ? "error" : "notice"}>
           {error || status}
           {status && current && (
@@ -93,8 +116,8 @@ export function Actions({
         <ShareMenu
           model={model}
           file={file}
+          studio={!!studioLink}
           link={snapshot.url}
-          imageUrl={current!}
           download={download}
           close={() => setOpen(false)}
         />
@@ -106,24 +129,25 @@ export function Actions({
 function ShareMenu({
   model,
   file,
+  studio,
   link,
-  imageUrl,
   download,
   close,
 }: {
   model: Model;
   file: File;
+  studio: boolean;
   link: Promise<string>;
-  imageUrl: string;
-  download: (keepOpen?: boolean) => void;
+  download: () => void;
   close: () => void;
 }) {
   const modal = useRef<HTMLDialogElement>(null);
   const [url, setUrl] = useState<string>();
   const [info, setInfo] = useState("");
   const [manual, setManual] = useState("");
-  const [fallback, setFallback] = useState(false);
-  const [sharing, setSharing] = useState(false);
+  const [instagram, setInstagram] = useState(false);
+  const sendFile = canShare(file);
+  const sendUrl = !!url && typeof navigator.share === "function" && !sendFile;
   useEffect(() => {
     const dialog = modal.current!;
     dialog.showModal();
@@ -149,28 +173,18 @@ function ShareMenu({
       setInfo("Выдели и скопируй вручную.");
     }
   }
-  async function instagramShare() {
+  async function share() {
     setInfo("");
     setManual("");
-    setFallback(false);
-    if (!canShare(file)) {
-      download(true);
-      setFallback(true);
-      return;
-    }
-    setSharing(true);
     try {
-      // The current PNG is already available. Call share before any awaited work.
-      await navigator.share({ files: [file] });
+      if (sendFile) await navigator.share({ files: [file] });
+      else if (sendUrl) await navigator.share({ url });
     } catch (e) {
       if (e instanceof Error && e.name === "AbortError") return;
-      setInfo("Не удалось открыть меню отправки.");
-      setFallback(true);
-    } finally {
-      setSharing(false);
+      setInfo("Не удалось поделиться. Сохрани PNG или скопируй ссылку.");
     }
   }
-  const links = url ? socialLinks(url, message(model)) : null;
+  const links = url ? socialLinks(url) : null;
   return (
     <dialog
       ref={modal}
@@ -192,16 +206,22 @@ function ShareMenu({
           {url === undefined
             ? "Готовим ссылку…"
             : url
-              ? "Любой с полной ссылкой сможет открыть открытку."
-              : "Не удалось создать ссылку. Открой сайт через HTTPS или отправь PNG."}
+              ? "Открытку увидит каждый, у кого есть полная ссылка. В превью ссылки имён и личного текста нет."
+              : studio
+                ? "Для фото и больших композиций используй PNG. Если ссылка недоступна, сохрани изображение или отправь его через системное меню."
+                : "Не удалось создать ссылку. Открой сайт через HTTPS или отправь PNG."}
         </p>
         <div className="networks">
           {(["Telegram", "WhatsApp", "Instagram", "Facebook"] as const).map((network) =>
             network === "Instagram" ? (
               <button
                 key={network}
-                disabled={sharing}
-                onClick={instagramShare}
+                aria-expanded={instagram}
+                onClick={() => {
+                  setInstagram(!instagram);
+                  setInfo("");
+                  setManual("");
+                }}
               >
                 <Icon name={network} />
                 {network}
@@ -220,26 +240,41 @@ function ShareMenu({
             ),
           )}
         </div>
-        {fallback && (
-          <div className="igHelp">
-            <p>Сохрани PNG и выбери его в Instagram для публикации.</p>
-            <div className="igActions">
-              <a href={imageUrl} target="_blank" rel="noopener noreferrer">Открыть PNG</a>
-              <a href="https://www.instagram.com/" target="_blank" rel="noopener noreferrer">
-                Открыть Instagram
-              </a>
-            </div>
-          </div>
+        {instagram && (
+          <p className="igHelp">
+            Сохрани PNG и выбери его в Instagram при создании истории или поста.
+            {sendFile ? " Можно также выбрать Instagram в системном меню, если он доступен." : ""}
+          </p>
         )}
         <div className="shareList">
           <button disabled={!url} onClick={() => copy(url!, "Ссылка скопирована")}>
             <Icon name="link" />
             Скопировать ссылку
           </button>
-          <button onClick={() => download()}>
+          <button onClick={download}>
             <Icon name="save" />
-            Сохранить открытку
+            Сохранить изображение
           </button>
+          <button
+            disabled={studio && !message(model).trim()}
+            onClick={() =>
+              copy(
+                [model.recipient, message(model), model.sender]
+                  .filter((s) => s.trim())
+                  .join("\n\n"),
+                "Текст скопирован",
+              )
+            }
+          >
+            <Icon name="text" />
+            Скопировать текст публикации
+          </button>
+          {(sendFile || sendUrl) && (
+            <button onClick={share}>
+              <Icon name="share" />
+              Системное меню {sendFile ? "(PNG)" : "(ссылка)"}
+            </button>
+          )}
         </div>
         <p role="status" className="feedback">
           {info}

@@ -60,23 +60,23 @@
     }
   },
   "campus": {
-    "width": 1774,
-    "height": 887,
+    "width": 1536,
+    "height": 1024,
     "area": {
-      "left": 43,
-      "top": 37,
-      "width": 1700,
-      "height": 806
+      "left": 4,
+      "top": 14,
+      "width": 1529,
+      "height": 1000
     },
     "full": {
       "width": 1080,
-      "height": 512,
-      "size": 297468
+      "height": 706,
+      "size": 261558
     },
     "small": {
       "width": 324,
-      "height": 154,
-      "size": 23702
+      "height": 212,
+      "size": 25632
     }
   },
   "city": {
@@ -320,43 +320,43 @@
     }
   },
   "moon": {
-    "width": 1054,
-    "height": 1492,
+    "width": 1254,
+    "height": 1254,
     "area": {
       "left": 0,
       "top": 0,
-      "width": 1054,
-      "height": 1018
+      "width": 1254,
+      "height": 1254
     },
     "full": {
-      "width": 1054,
-      "height": 1018,
-      "size": 387104
+      "width": 1080,
+      "height": 1080,
+      "size": 266604
     },
     "small": {
       "width": 324,
-      "height": 313,
-      "size": 19708
+      "height": 324,
+      "size": 18828
     }
   },
   "bridge": {
-    "width": 941,
-    "height": 1672,
+    "width": 1254,
+    "height": 1254,
     "area": {
       "left": 0,
       "top": 0,
-      "width": 941,
-      "height": 1046
+      "width": 1254,
+      "height": 1254
     },
     "full": {
-      "width": 941,
-      "height": 1046,
-      "size": 452560
+      "width": 1080,
+      "height": 1080,
+      "size": 238118
     },
     "small": {
       "width": 324,
-      "height": 360,
-      "size": 37150
+      "height": 324,
+      "size": 24012
     }
   }
 }

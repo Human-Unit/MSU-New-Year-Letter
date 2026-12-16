@@ -55,13 +55,17 @@ try {
     }),
   );
   for (const [key, format] of Object.entries(formats)) {
+    await p.getByRole("button", { name: "Формат", exact: true }).click();
     await p.getByRole("button", { name: format.name, exact: true }).click();
+    await p.getByRole("button", { name: "Стиль", exact: true }).click();
+    const more = p.getByRole("button", { name: "Все 14 стилей" });
+    if (await more.isVisible()) await more.click();
     for (const [i, t] of templates.entries()) {
       await p.locator(".strip button").nth(i).click();
       await p.waitForSelector(".primary:enabled");
       await save(
         t.id + "-" + key,
-        await p.locator(".poster .activeCard").evaluate((source) => {
+        await p.locator(".poster canvas").evaluate((source) => {
           const canvas = document.createElement("canvas");
           canvas.height = 640;
           canvas.width = Math.round((source.width * 640) / source.height);

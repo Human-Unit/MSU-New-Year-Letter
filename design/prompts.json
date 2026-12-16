@@ -110,5 +110,30 @@
       "transparent": true,
       "prompt": "Create an isolated high-resolution production graphic asset for re-composing the attached editorial New Year design. Use the attached full poster as a precise art direction reference. Extract by redrawing ONLY the specified motif as a brand new standalone layer. Do not produce a card or layout. Absolutely no text, no letters or digits, no logos or watermarks, no signatures, no surrounding frame. Only the single black-and-white halftone sweater sleeve and hand reaching up diagonally from bottom left launching a solid royal cobalt origami paper airplane to upper right. White paper sticker border. Clear VISIBLE hand matching exact source gesture, hand and airplane together. No red star, no other objects. Landscape 3:2 with full airplane. Alpha transparent background."
     }
+  },
+  "winterRevision": {
+    "campus": {
+      "source": "sources/campus-winter.png",
+      "references": [
+        "0aa3d4a:public/assets/campus.webp",
+        "references/campus-photo.jpg"
+      ],
+      "prompt": "Repaint this standalone winter illustration for a premium FMGU New Year print. ONLY art. Absolutely NO letters, numbers, words, logo, typography, margins or frames. Landscape 3:2 winter vignette with transparent outside. Follow reference 1 but rebuild architecture precisely from photograph 2. Preserve angled tower left with projecting white fins and two dark ribbon window bands, and glass staircase on the lower right wing. Clean architectural winter gouache, warm low morning sun on south-facing walls, cobalt shadows on snow, sky of powder blue fading to ivory on a single graceful arched silhouette. Balanced asymmetrical snowy fir trees framing the sides, restrained fine branches, one clearly defined small scarlet bullfinch on the lower right twig outside building. Building prominent, clean luminous snow foreground. Full vignette visible with delicate tapered edges, no white halo. No background beyond the vignette."
+    },
+    "moon": {
+      "source": "sources/moon-winter.png",
+      "references": [
+        "0aa3d4a:public/assets/moon.webp",
+        "references/campus-photo.jpg"
+      ],
+      "prompt": "Repaint this standalone winter illustration for a premium FMGU New Year print. ONLY art. Absolutely NO letters, numbers, words, logo, typography, margins or frames. Square, edge-to-edge artwork. Redraw the moonlit campus, matching photograph 2 exactly for architecture (white angled cube on left with two horizontal blue ribbon window bands, fins, low wing with stairwell right). Rich midnight ultramarine sky in upper third, one precisely circular luminous pearl moon at x=.67 y=.25 well clear of corners, subtle halo, sparse stars. Unobstructed architectural hero with silvery rim lighting on white stone, restrained honey lights from selected windows, pools of reflected light on snow, graceful deep blue fir silhouettes on sides only. Single perspective, no extra buildings or antenna. Luminous cobalt and ivory mid-century screenprint with subtle gouache texture."
+    },
+    "bridge": {
+      "source": "sources/bridge-winter.png",
+      "references": [
+        "0aa3d4a:public/assets/bridge.webp"
+      ],
+      "prompt": "Repaint this standalone winter illustration for a premium FMGU New Year print. ONLY art. Absolutely NO letters, numbers, words, logo, typography, margins or frames. Square edge-to-edge illustration of peaceful snowy dusk, elegant mid-century illustrated travel poster. Preserve red tram crossing a graceful stone arch bridge over river, cobalt palette, rosy light on distant skyline, blue-hour sky. Simplify busy scratchy noise in reference. Single well-constructed scarlet vintage tram, view of front and long side, consistent evenly spaced glowing warm windows, sitting properly on rails with ONE pantograph touching a single overhead cable. Prominent focal point at x=.56 y=.54. A pair of ornate lamps by bridge reflecting in deep indigo river with snow banks. Charming old city rooftops with warm lights in distance. Clear structure of stone arch and reflection. Top 24 percent quiet deep ultramarine sky with subtle fine snowfall. Painterly gouache with rich shadows and luminous colors."
+    }
   }
 }

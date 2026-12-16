@@ -1,18 +1,46 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import Link from "next/link";
 import { useAssets } from "./useAssets";
 import { initial, formats, type Format, randomGreeting, type Model } from "../lib/cards/model";
 import { greetings } from "../lib/cards/greetings";
-import { templates } from "../lib/cards/templates";
 import { count } from "../lib/cards/text-layout";
 import { CardPreview, Styles, type Result } from "./CardPreview";
 import { Actions } from "./Actions";
 import { Festoon, Icon } from "./icons";
 
+import { templates } from "../lib/cards/templates";
+import { Winter, Crystals, HeaderSnow } from "./Winter";
+import "./studio.css";
+import "./frozen.css";
+
+const tools = [
+  ["Стиль", "gallery"],
+  ["Текст", "type"],
+  ["Подпись", "signature"],
+  ["Формат", "format"],
+] as const;
+
+const desktopQuery = "(min-width: 760px)";
+function watchLayout(listener: () => void) {
+  const media = matchMedia(desktopQuery);
+  media.addEventListener("change", listener);
+  return () => media.removeEventListener("change", listener);
+}
+const isDesktop = () => matchMedia(desktopQuery).matches;
+
+let modeDraft: Model | undefined;
 export default function Page() {
-  const [model, setModel] = useState(initial);
-  const { assets, failed, reload, art, previewArt, artFailed, retryArt } = useAssets(model.style, true);
+  const [model, setModel] = useState(() => modeDraft ?? initial);
+  const { assets, failed, reload, art, artFailed, retryArt } = useAssets(model.style);
   const [result, report] = useState<Result>();
   const current = result?.model === model ? result : undefined;
   const patch = useCallback(
@@ -20,9 +48,6 @@ export default function Page() {
     [],
   );
   const choose = useCallback((style: number) => patch({ style }), [patch]);
-  const navigate = useCallback((direction: number) => {
-    setModel((prev) => ({ ...prev, style: (prev.style + direction + templates.length) % templates.length }));
-  }, []);
   const items = greetings[model.category].items;
   const move = (by: number) => patch({ choice: (model.choice + items.length + by) % items.length });
   const error = failed
@@ -31,211 +56,529 @@ export default function Page() {
       ? "Не удалось загрузить иллюстрацию."
       : current?.error;
 
+  const [effects, setEffects] = useState(true);
+  const [tool, setTool] = useState(0);
+  const [open, setOpen] = useState(false);
+  const studio = useRef<HTMLElement>(null);
+  const confirm = useRef<HTMLDialogElement>(null);
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const dragY = useRef(0);
+  const swiped = useRef(false);
+  const desktop = useSyncExternalStore(watchLayout, isDesktop, () => false);
+  const [expanded, setExpanded] = useState(false);
+  const panel = useRef<HTMLDivElement>(null);
+  const target = useRef<{ top: number; reached: boolean } | null>(null);
+  const step = (by: number) => {
+    const next = (model.style + templates.length + by) % templates.length;
+    if (desktop && tool === 0 && next >= 6) setExpanded(true);
+    choose(next);
+  };
+
+  function navigate(index: number) {
+    if (!desktop) {
+      if (open && tool === index) collapse();
+      else {
+        setTool(index);
+        setOpen(true);
+      }
+      return;
+    }
+    if (index === 0 && model.style >= 6) setExpanded(true);
+    setTool(index);
+    const box = panel.current!;
+    const section = box.children[index] as HTMLElement;
+    const top = Math.min(section.offsetTop, box.scrollHeight - box.clientHeight);
+    target.current = { top, reached: Math.abs(top - box.scrollTop) < 0.5 };
+    box.scrollTo({
+      top,
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+    });
+  }
+
+  function trackScroll() {
+    if (!desktop) return;
+    const box = panel.current!;
+    // Two anchors can share the same bottom edge. Keep the requested one
+    // until a manual scroll actually leaves that position.
+    if (target.current) {
+      if (Math.abs(target.current.top - box.scrollTop) < 0.5) {
+        target.current.reached = true;
+        return;
+      }
+      if (!target.current.reached) return;
+      interruptScroll();
+    }
+    const atEnd = box.scrollTop + box.clientHeight >= box.scrollHeight - 1;
+    const index =
+      Array.from(box.children).filter(
+        (section) =>
+          (section as HTMLElement).offsetTop <=
+          box.scrollTop + Math.min(180, box.clientHeight * 0.32),
+      ).length - 1;
+    setTool(atEnd ? 3 : Math.max(0, index));
+  }
+  function interruptScroll() {
+    target.current = null;
+  }
+
+  const lastFormat = useRef(model.format);
+  useLayoutEffect(() => {
+    const changed = lastFormat.current !== model.format;
+    lastFormat.current = model.format;
+    if (desktop && changed && tool === 3) {
+      // Resizing all the thumbnails above must not displace the format controls.
+      const box = panel.current!;
+      box.scrollTop = box.scrollHeight;
+    }
+  }, [desktop, model.format, tool]);
+
+  const lastStyle = useRef(model.style);
+  useLayoutEffect(() => {
+    const changed = lastStyle.current !== model.style;
+    lastStyle.current = model.style;
+    if (!changed || !desktop || tool !== 0) return;
+    const selected = panel.current?.querySelector<HTMLElement>(".strip [aria-pressed=true]");
+    if (selected?.offsetHeight) selected.scrollIntoView({ block: "nearest", behavior: "instant" });
+  }, [model.style, desktop, tool]);
+
+  function collapse() {
+    setOpen(false);
+    studio.current?.removeAttribute("data-typing");
+    studio.current
+      ?.querySelectorAll<HTMLButtonElement>(".tools button")
+      [tool]?.focus({ preventScroll: true });
+  }
+
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    function sync() {
+      if (!viewport || viewport.scale !== 1) return;
+      const root = studio.current!;
+      root.style.setProperty("--visible", viewport.height + "px");
+      root.style.setProperty("--offset", viewport.offsetTop + "px");
+      // Keep the sheet still between pointerdown, blur and click on another tool.
+      const field = document.activeElement;
+      if (viewport.height >= 555) root.removeAttribute("data-typing");
+      else if (field?.matches(".inspector input,.inspector textarea")) {
+        root.setAttribute("data-typing", "");
+        field.scrollIntoView({ block: "nearest" });
+      }
+    }
+    const surfaces = studio.current!.querySelectorAll<HTMLElement>(".handle");
+    function stopFling(event: TouchEvent) {
+      if (
+        event.cancelable &&
+        event.touches.length === 1 &&
+        !(event.target as Element).closest("dialog")
+      )
+        event.preventDefault();
+    }
+    surfaces.forEach((el) => el.addEventListener("touchmove", stopFling, { passive: false }));
+    sync();
+    viewport.addEventListener("resize", sync);
+    viewport.addEventListener("scroll", sync);
+    document.addEventListener("focusin", sync);
+    return () => {
+      viewport.removeEventListener("resize", sync);
+      viewport.removeEventListener("scroll", sync);
+      document.removeEventListener("focusin", sync);
+      surfaces.forEach((el) => el.removeEventListener("touchmove", stopFling));
+    };
+  }, []);
+
   return (
-    <main className="editor">
+    <main
+      ref={studio}
+      data-still={!effects || undefined}
+      className={"studio" + (open ? " editing" : "")}
+      onKeyDown={(e) => {
+        if (e.target instanceof Element && e.target.closest("dialog,[popover]")) return;
+        if (e.key === "Escape" && open) collapse();
+      }}
+    >
       <header>
         <div className="brand">
           <span className="logo" role="img" aria-label="Студенческий совет ФМГУ" />
-          <div>
-            <h1>Новогодние открытки</h1>
-            <p>Создай открытку и поздравь близких</p>
-          </div>
+          <h1>Новогодние открытки</h1>
         </div>
+        <HeaderSnow />
         <div className="season">
           <span className="council">Студенческий совет ФМГУ</span>
           <Festoon />
+          <button aria-label="Ещё" popoverTarget="extra">
+            <Icon name="more" />
+          </button>
+          <div popover="auto" id="extra">
+            <button aria-pressed={effects} onClick={() => setEffects((v) => !v)}>
+              <Icon name="preview" />
+              {effects ? "Выключить эффекты" : "Включить эффекты"}
+            </button>
+            <button
+              onClick={() => {
+                document.getElementById("extra")?.hidePopover();
+                confirm.current?.showModal();
+              }}
+            >
+              <Icon name="reset" />
+              Сбросить открытку
+            </button>
+          </div>
         </div>
       </header>
 
+      <Winter effects={effects} />
       <div className="workspace">
         <div className="artboard">
-          <div className="formats" role="group" aria-label="Формат открытки">
-            {(Object.keys(formats) as Format[]).map((format) => (
-              <button
-                key={format}
-                aria-label={formats[format].name}
-                aria-pressed={format === model.format}
-                onClick={() => patch({ format })}
-                title={"1080 × " + formats[format].height}
-              >
-                <span style={{ aspectRatio: "1080/" + formats[format].height }} aria-hidden="true" />
-                {format === "post" ? "Пост" : format === "square" ? "Квадрат" : "Stories"}{" "}
-                <small>{formats[format].ratio}</small>
-              </button>
-            ))}
-          </div>
-          <CardPreview
-            art={art}
-            previewArt={previewArt}
-            model={model}
-            assets={assets}
-            report={report}
-            invalid={current?.retry ? undefined : error}
-            navigate={navigate}
-          />
-          <div className="cardNavigation" aria-label="Переключение открыток">
-            <button aria-label="Предыдущий стиль" onClick={() => navigate(-1)}>
+          <div
+            className="deck"
+            onPointerDown={(e) => {
+              if (!e.isPrimary || e.button !== 0 || (e.target as Element).closest("dialog,.turn"))
+                return;
+              e.currentTarget
+                .querySelectorAll(".poster canvas,.behind,.iceFlash")
+                .forEach((el) => el.getAnimations().forEach((a) => a.cancel()));
+              swiped.current = false;
+              start.current = { x: e.clientX, y: e.clientY };
+            }}
+            onPointerMove={(e) => {
+              if (!start.current || !e.isPrimary) return;
+              const dx = e.clientX - start.current.x;
+              if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(e.clientY - start.current.y)) {
+                e.currentTarget.setPointerCapture(e.pointerId);
+                swiped.current = true;
+                e.currentTarget.style.setProperty(
+                  "--drag",
+                  Math.max(-52, Math.min(dx * 0.5, 52)) + "px",
+                );
+              }
+            }}
+            onLostPointerCapture={(e) => {
+              // Touch capture first transfers from the expand button to the deck.
+              if (e.isPrimary && e.target === e.currentTarget) {
+                start.current = null;
+                e.currentTarget.style.removeProperty("--drag");
+              }
+            }}
+            onPointerCancel={(e) => {
+              start.current = null;
+              e.currentTarget.style.removeProperty("--drag");
+            }}
+            onPointerUp={(e) => {
+              if (!start.current || !e.isPrimary) return;
+              const dx = e.clientX - start.current.x;
+              if (Math.abs(dx) > 32 && Math.abs(dx) > Math.abs(e.clientY - start.current.y)) {
+                swiped.current = true;
+                step(dx < 0 ? 1 : -1);
+              }
+              start.current = null;
+              e.currentTarget.style.removeProperty("--drag");
+            }}
+            onClickCapture={(e) => {
+              if (swiped.current && e.detail && (e.target as Element).closest(".expand"))
+                e.stopPropagation();
+              swiped.current = false;
+            }}
+          >
+            <Crystals />
+            <button className="turn left" aria-label="Предыдущий стиль" onClick={() => step(-1)}>
               <Icon name="left" />
             </button>
-            <div className="cardPosition" aria-live="polite" aria-atomic="true">
-              <strong>{templates[model.style].name}</strong>
-              <small>{model.style + 1} / {templates.length} <span aria-hidden="true">·</span> Листай открытку</small>
-            </div>
-            <button aria-label="Следующий стиль" onClick={() => navigate(1)}>
+            <CardPreview
+              stack
+              art={art}
+              model={model}
+              assets={assets}
+              report={report}
+              invalid={current?.retry ? undefined : error}
+            />
+
+            <button className="turn right" aria-label="Следующий стиль" onClick={() => step(1)}>
               <Icon name="right" />
             </button>
           </div>
+          <div className="caption" aria-live="polite" aria-atomic="true">
+            {templates[model.style].name}
+            <small>
+              {model.style + 1} / {templates.length}
+            </small>
+          </div>
         </div>
-        <div className="controls">
-          <section className="stylePicker">
-            <Styles format={model.format} selected={model.style} assets={assets} choose={choose} />
-          </section>
-
-          <section className="wishes">
-            <div className="wishHead">
-              <h2 id="wish">Пожелание</h2>
-              <div className="mode" role="group" aria-labelledby="wish">
-                <button aria-pressed={!model.custom} onClick={() => patch({ custom: false })}>
-                  Готовое
-                </button>
-                <button aria-pressed={model.custom} onClick={() => patch({ custom: true })}>
-                  Свой текст
-                </button>
-              </div>
-            </div>
-            {model.custom ? (
-              <label className="custom">
-                <span className="sr">Твоё пожелание</span>
-                <textarea
-                  name="wish"
-                  placeholder="Напиши своё пожелание…"
-                  autoComplete="off"
-                  spellCheck={false}
-                  value={model.draft}
-                  onChange={(e) => patch({ draft: e.target.value })}
-                  aria-describedby="length status"
-                  aria-invalid={
-                    !!error &&
-                    !current?.retry &&
-                    !failed &&
-                    !artFailed &&
-                    count(model.recipient) <= 40 &&
-                    count(model.sender) <= 40
-                  }
+        <aside className="inspector" aria-label="Настройки открытки">
+          <button
+            className="handle"
+            aria-label="Свернуть панель"
+            onPointerDown={(e) => {
+              dragY.current = e.clientY;
+              e.currentTarget.setPointerCapture(e.pointerId);
+            }}
+            onPointerMove={(e) => {
+              if (e.currentTarget.hasPointerCapture(e.pointerId))
+                e.currentTarget.parentElement!.style.setProperty(
+                  "--pull",
+                  Math.max(0, e.clientY - dragY.current) + "px",
+                );
+            }}
+            onLostPointerCapture={(e) =>
+              e.currentTarget.parentElement!.style.removeProperty("--pull")
+            }
+            onPointerUp={(e) => {
+              if (e.clientY - dragY.current > 36) collapse();
+            }}
+            onClick={collapse}
+          >
+            <span />
+          </button>
+          <div
+            className="tools"
+            data-active={desktop || open ? tool : undefined}
+            role="group"
+            aria-label="Инструменты"
+          >
+            {tools.map(([name, icon], i) => (
+              <button
+                key={icon}
+                aria-controls={desktop ? "section-" + i : "panel"}
+                aria-pressed={(desktop || open) && tool === i}
+                onClick={() => navigate(i)}
+              >
+                <Icon name={icon} />
+                {name}
+              </button>
+            ))}
+          </div>
+          <div
+            id="panel"
+            tabIndex={-1}
+            ref={panel}
+            key={desktop ? "desktop" : tool}
+            onScroll={trackScroll}
+            onWheel={interruptScroll}
+            onPointerDown={interruptScroll}
+            onKeyDown={interruptScroll}
+            onFocus={(e) => {
+              if (desktop) {
+                const section = e.target.closest("section");
+                if (section) setTool(Array.from(e.currentTarget.children).indexOf(section));
+              }
+            }}
+          >
+            {(desktop || tool === 0) && (
+              <section id="section-0" className={expanded ? "expanded" : ""}>
+                <Styles
+                  format={model.format}
+                  selected={model.style}
+                  assets={assets}
+                  choose={choose}
+                  desktop={desktop}
                 />
-                <small id="length">{count(model.draft)} / 220</small>
-              </label>
-            ) : (
-              <div className="catalog">
-                <div className="options">
-                  <label className="category">
-                    <span className="sr">Категория пожеланий</span>
-                    <select
-                      name="category"
-                      value={model.category}
-                      onChange={(e) => patch({ category: Number(e.target.value), choice: 0 })}
-                    >
-                      {greetings.map(({ name }, i) => (
-                        <option key={name} value={i}>
-                          {name}
-                        </option>
-                      ))}
-                    </select>
-                    <Icon name="down" />
-                  </label>
+                {desktop && (
                   <button
-                    className="shuffle"
-                    aria-label="Случайное пожелание"
-                    onClick={(e) => {
-                      if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-                        e.currentTarget
-                          .querySelector("svg")
-                          ?.animate([{ transform: "rotate(0deg)" }, { transform: "rotate(180deg)" }], {
-                            duration: 215,
-                            easing: "ease-out",
-                          });
-                      }
-                      patch(randomGreeting(model));
+                    className="moreStyles"
+                    aria-expanded={expanded}
+                    onClick={() => {
+                      if (expanded) panel.current!.scrollTop = 0;
+                      setExpanded(!expanded);
                     }}
                   >
-                    <Icon name="shuffle" />
-                    Случайное
+                    {expanded ? "Свернуть" : "Все 14 стилей"}
+                    <Icon name="down" />
                   </button>
-                </div>
-                <div className="wish">
-                  <p aria-live="polite" aria-atomic="true">
-                    <span key={model.category + "-" + model.choice}>{items[model.choice]}</span>
-                  </p>
-                  <div className="pager">
-                    <button aria-label="Предыдущее пожелание" onClick={() => move(-1)}>
-                      <Icon name="left" />
+                )}
+              </section>
+            )}
+            {(desktop || tool === 1) && (
+              <section id="section-1" className="wishes">
+                <div className="wishHead">
+                  <h2 id="wish">Текст</h2>
+                  <div className="mode" role="group" aria-labelledby="wish">
+                    <button aria-pressed={!model.custom} onClick={() => patch({ custom: false })}>
+                      Готовое
                     </button>
-                    <small>
-                      {model.choice + 1} / {items.length}
-                    </small>
-                    <button aria-label="Следующее пожелание" onClick={() => move(1)}>
-                      <Icon name="right" />
+                    <button aria-pressed={model.custom} onClick={() => patch({ custom: true })}>
+                      Свой текст
                     </button>
                   </div>
                 </div>
-              </div>
-            )}
-          </section>
-
-          <section className="personal" aria-label="Персонализировать">
-            <div className="personalHead"><h2>Личные детали</h2><small>Необязательно</small></div>
-            <div id="fields">
-              {(["recipient", "sender"] as const).map((key) => {
-                const n = count(model[key]);
-                return (
-                  <div key={key} className="field">
-                    <label htmlFor={key}>{key === "recipient" ? "Кому" : "От кого"}</label>
-                    <small id={key + "-count"}>{n} / 40</small>
-                    <input
-                      id={key}
-                      name={key}
-                      value={model[key]}
+                {model.custom ? (
+                  <label className="custom">
+                    <span className="sr">Твоё пожелание</span>
+                    <textarea
+                      name="wish"
+                      placeholder="Напиши своё пожелание…"
                       autoComplete="off"
                       spellCheck={false}
-                      placeholder={key === "recipient" ? "Имя получателя" : "Твоя подпись"}
-                      aria-invalid={n > 40}
-                      aria-describedby={key + "-count" + (n > 40 ? " " + key + "-error" : "")}
-                      onChange={(e) => patch({ [key]: e.target.value })}
+                      value={model.draft}
+                      onChange={(e) => patch({ draft: e.target.value })}
+                      aria-describedby="length status"
+                      aria-invalid={
+                        !!error &&
+                        !current?.retry &&
+                        !failed &&
+                        !artFailed &&
+                        count(model.recipient) <= 40 &&
+                        count(model.sender) <= 40
+                      }
                     />
-                    {n > 40 && <span id={key + "-error"}>Сократи до 40 символов</span>}
+                    <small id="length">{count(model.draft)} / 220</small>
+                  </label>
+                ) : (
+                  <div className="catalog">
+                    <div className="options">
+                      <label className="category">
+                        <span className="sr">Категория пожеланий</span>
+                        <select
+                          name="category"
+                          value={model.category}
+                          onChange={(e) => patch({ category: Number(e.target.value), choice: 0 })}
+                        >
+                          {greetings.map(({ name }, i) => (
+                            <option key={name} value={i}>
+                              {name}
+                            </option>
+                          ))}
+                        </select>
+                        <Icon name="down" />
+                      </label>
+                      <button
+                        className="shuffle"
+                        aria-label="Случайное пожелание"
+                        onClick={(e) => {
+                          if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+                            e.currentTarget
+                              .querySelector("svg")
+                              ?.animate(
+                                [{ transform: "rotate(0deg)" }, { transform: "rotate(180deg)" }],
+                                {
+                                  duration: 215,
+                                  easing: "ease-out",
+                                },
+                              );
+                          }
+                          patch(randomGreeting(model));
+                        }}
+                      >
+                        <Icon name="shuffle" />
+                        Случайное
+                      </button>
+                    </div>
+                    <div className="wish">
+                      <p aria-live="polite" aria-atomic="true">
+                        <span key={model.category + "-" + model.choice}>{items[model.choice]}</span>
+                      </p>
+                      <div className="pager">
+                        <button aria-label="Предыдущее пожелание" onClick={() => move(-1)}>
+                          <Icon name="left" />
+                        </button>
+                        <small>
+                          {model.choice + 1} / {items.length}
+                        </small>
+                        <button aria-label="Следующее пожелание" onClick={() => move(1)}>
+                          <Icon name="right" />
+                        </button>
+                      </div>
+                    </div>
                   </div>
-                );
-              })}
-            </div>
-            <button
-              className="return"
-              onClick={() => {
-                const stage = document.getElementById("preview");
-                stage?.focus({ preventScroll: true });
-                stage?.scrollIntoView({
-                  block: "center",
-                  behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
-                    ? "instant"
-                    : "smooth",
-                });
-              }}
-            >
-              <Icon name="preview" />
-              Посмотреть открытку
-            </button>
-          </section>
+                )}
+              </section>
+            )}
 
-          <Actions
-            model={model}
-            file={current?.file}
-            error={error}
-            retry={failed ? reload : artFailed ? retryArt : current?.retry ? () => patch({}) : undefined}
-            reset={() => {
-              setModel({ ...initial });
-            }}
-          />
-        </div>
+            {(desktop || tool === 2) && (
+              <section id="section-2" className="personal" aria-label="Персонализировать">
+                <h2>Подпись</h2>
+                <div id="fields">
+                  {(["recipient", "sender"] as const).map((key) => {
+                    const n = count(model[key]);
+                    return (
+                      <div key={key} className="field">
+                        <label htmlFor={key}>{key === "recipient" ? "Кому" : "От кого"}</label>
+                        <small id={key + "-count"}>{n} / 40</small>
+                        <input
+                          id={key}
+                          name={key}
+                          value={model[key]}
+                          autoComplete="off"
+                          spellCheck={false}
+                          placeholder={key === "recipient" ? "Имя получателя" : "Твоя подпись"}
+                          aria-invalid={n > 40}
+                          aria-describedby={key + "-count" + (n > 40 ? " " + key + "-error" : "")}
+                          onChange={(e) => patch({ [key]: e.target.value })}
+                        />
+                        {n > 40 && <span id={key + "-error"}>Сократи до 40 символов</span>}
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+            {(desktop || tool === 3) && (
+              <section id="section-3">
+                <h2>Формат открытки</h2>
+                <div className="formats" role="group" aria-label="Формат открытки">
+                  {(Object.keys(formats) as Format[]).map((format) => (
+                    <button
+                      key={format}
+                      aria-label={formats[format].name}
+                      aria-pressed={format === model.format}
+                      onClick={() => patch({ format })}
+                      title={"1080 × " + formats[format].height}
+                    >
+                      <span
+                        className="ratio"
+                        style={{ aspectRatio: "1080/" + formats[format].height }}
+                        aria-hidden="true"
+                      />
+                      <strong>
+                        {format === "post" ? "Пост" : format === "square" ? "Квадрат" : "Stories"}
+                      </strong>
+                      <small>{formats[format].ratio}</small>
+                      <small>1080 × {formats[format].height}</small>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
+          </div>
+        </aside>
+        <Actions
+          model={model}
+          file={current?.file}
+          error={error}
+          retry={
+            failed ? reload : artFailed ? retryArt : current?.retry ? () => patch({}) : undefined
+          }
+          compact
+        />
       </div>
+      <Link
+        className="createOwn"
+        prefetch={false}
+        href="/studio"
+        onNavigate={() => {
+          modeDraft = model;
+        }}
+      >
+        ＋ Создать свою
+      </Link>
+      <dialog className="confirmation" ref={confirm} aria-labelledby="reset-title">
+        <h2 id="reset-title">Сбросить открытку?</h2>
+        <p>Выбранный стиль, формат, текст и подпись вернутся к исходным значениям.</p>
+        <form method="dialog">
+          <button>Отмена</button>
+          <button
+            onClick={() => {
+              setModel({ ...initial });
+              setTool(0);
+              setExpanded(false);
+              interruptScroll();
+              panel.current?.scrollTo({ top: 0, behavior: "instant" });
+              collapse();
+            }}
+          >
+            Сбросить
+          </button>
+        </form>
+      </dialog>
     </main>
   );
 }

@@ -35,6 +35,9 @@ export async function createLink(m: Model, origin: string) {
   if (validate(m)) throw Error("invalid");
   const design = designOf(m);
   const snapshot = encoder.encode(JSON.stringify([message(m), m.recipient, m.sender, m.custom]));
+  return new URL("/card/" + design + "#v1." + (await seal(design, snapshot)), origin).href;
+}
+export async function seal(design: string, snapshot: Uint8Array<ArrayBuffer>) {
   if (snapshot.length > 8192) throw Error("size");
   const raw = crypto.getRandomValues(new Uint8Array(32));
   const iv = crypto.getRandomValues(new Uint8Array(12));
@@ -48,20 +51,13 @@ export async function createLink(m: Model, origin: string) {
   bytes.set(raw);
   bytes.set(iv, 32);
   bytes.set(new Uint8Array(data), 44);
-  return new URL("/card/" + design + "#v1." + encode(bytes), origin).href;
+  return encode(bytes);
 }
 
 export async function openLink(design: string, hash: string): Promise<Model> {
   const settings = parseDesign(design);
   if (!settings || !hash.startsWith("#v1.")) throw Error("link");
-  const bytes = decode(hash.slice(4));
-  const key = await crypto.subtle.importKey("raw", bytes.slice(0, 32), "AES-GCM", false, ["decrypt"]);
-  const data = await crypto.subtle.decrypt(
-    { name: "AES-GCM", iv: bytes.slice(32, 44), additionalData: aad(design) },
-    key,
-    bytes.slice(44),
-  );
-  const fields: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(data));
+  const fields = await unseal(design, hash.slice(4));
   if (!Array.isArray(fields) || fields.length !== 4) throw Error("fields");
   const [text, recipient, sender, custom] = fields;
   if (
@@ -88,11 +84,24 @@ export async function openLink(design: string, hash: string): Promise<Model> {
   return model;
 }
 
-export function socialLinks(url: string, greeting = "") {
+export async function unseal(design: string, token: string) {
+  const bytes = decode(token);
+  const key = await crypto.subtle.importKey("raw", bytes.slice(0, 32), "AES-GCM", false, [
+    "decrypt",
+  ]);
+  const data = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv: bytes.slice(32, 44), additionalData: aad(design) },
+    key,
+    bytes.slice(44),
+  );
+  const fields: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(data));
+  return fields;
+}
+export function socialLinks(url: string) {
   const link = encodeURIComponent(url);
   return {
     Telegram: "https://t.me/share/url?url=" + link,
-    WhatsApp: "https://wa.me/?text=" + encodeURIComponent([greeting.trim(), url].filter(Boolean).join("\n\n")),
+    WhatsApp: "https://wa.me/?text=" + link,
     Facebook: "https://www.facebook.com/sharer/sharer.php?u=" + link,
   };
 }

@@ -6,7 +6,7 @@ import { greetings } from "../../lib/cards/greetings";
 
 const button = (p: Page, name: string) => p.getByRole("button", { name, exact: true });
 const save = (p: Page) => button(p, "Сохранить открытку");
-const canvas = (p: Page) => p.locator(".poster .activeCard");
+const canvas = (p: Page) => p.locator(".poster canvas");
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
@@ -16,7 +16,9 @@ test.beforeEach(async ({ page }) => {
 test("local NT Somic and both emblem variants are loaded", async ({ page }) => {
   const assets = await page.evaluate(async () => {
     const fonts = await Promise.all(
-      [400, 500, 600, 700].map((w) => document.fonts.load(`${w} 48px "NT Somic"`, "Новый год 2027")),
+      [400, 500, 600, 700].map((w) =>
+        document.fonts.load(`${w} 48px "NT Somic"`, "Новый год 2027"),
+      ),
     );
     return {
       loaded: fonts.every(
@@ -44,6 +46,7 @@ for (const path of ["/fonts/nt-somic.woff2", "/brand/emblem-light.png", "/assets
     await expect(page.getByRole("status")).toContainText("Не удалось загрузить");
     await expect(save(page)).toBeDisabled();
     await expect(button(page, "Поделиться")).toBeDisabled();
+    await button(page, "Текст").click();
     await button(page, "Свой текст").click();
     await page.fill("textarea", "С Новым годом!");
     await page.unroute("**" + path);
@@ -70,7 +73,9 @@ async function download(page: Page, height = 1920) {
       const g = tmp.getContext("2d")!;
       g.drawImage(image, 0, 0);
       const a = g.getImageData(0, 0, 1080, image.height).data;
-      const b = (el as HTMLCanvasElement).getContext("2d")!.getImageData(0, 0, 1080, image.height).data;
+      const b = (el as HTMLCanvasElement)
+        .getContext("2d")!
+        .getImageData(0, 0, 1080, image.height).data;
       return a.every((v, i) => v === b[i]);
     }, data.toString("base64")),
   ).toBe(true);
@@ -80,26 +85,37 @@ async function download(page: Page, height = 1920) {
 for (const [key, format] of Object.entries(formats))
   for (const style of templates) {
     test(
-      style.id + (key === "stories" ? "" : "-" + key) + " PNG with short, default and 220 characters",
+      style.id +
+        (key === "stories" ? "" : "-" + key) +
+        " PNG with short, default and 220 characters",
       async ({ page }, info) => {
+        await button(page, "Формат").click();
         await button(page, format.name).click();
+        await button(page, "Стиль").click();
+        if (!(await button(page, style.name).isVisible()))
+          await button(page, "Все 14 стилей").click();
         await button(page, style.name).click();
         await expect(button(page, style.name)).toHaveAttribute("aria-pressed", "true");
         await (await download(page, format.height)).saveAs(info.outputPath(style.id + ".png"));
+        await button(page, "Текст").click();
         await button(page, "Свой текст").click();
         await page.fill("textarea", "Счастья!");
         await download(page, format.height);
+        await button(page, "Подпись").click();
         await page.fill("[name=recipient]", "А".repeat(40));
         await page.fill("[name=sender]", "Я".repeat(40));
         await download(page, format.height);
         const text = "Пусть каждый новый день приносит тепло, вдохновение и радость. "
           .repeat(4)
           .slice(0, 220);
+        await button(page, "Текст").click();
         await page.fill("textarea", text);
         await (await download(page, format.height)).saveAs(info.outputPath(style.id + "-long.png"));
+        await button(page, "Подпись").click();
         await page.fill("[name=recipient]", "");
         await page.fill("[name=sender]", "");
         await download(page, format.height);
+        await button(page, "Текст").click();
         await page.fill("textarea", "д".repeat(220));
         await expect(save(page)).toBeEnabled();
         await page.fill("textarea", "а\n".repeat(28));
@@ -110,6 +126,7 @@ for (const [key, format] of Object.entries(formats))
   }
 
 test("catalog, custom draft, boundaries and reset", async ({ page }) => {
+  await button(page, "Текст").click();
   const desc = page.locator("#description");
   const original = await desc.textContent();
   for (const [index, cat] of greetings.entries()) {
@@ -127,19 +144,25 @@ test("catalog, custom draft, boundaries and reset", async ({ page }) => {
   await expect(page.locator("#length")).toHaveText("221 / 220");
   await expect(save(page)).toBeDisabled();
   await page.fill("textarea", "Мир\n<em>Снег</em>");
+  await button(page, "Подпись").click();
   await page.fill("input[name=sender]", "А".repeat(41));
   await expect(save(page)).toBeDisabled();
   await expect(page.locator("#sender-error")).toBeVisible();
   await expect(page.locator("#sender")).toHaveAttribute("aria-invalid", "true");
   await page.fill("input[name=sender]", "Анна");
+  await button(page, "Стиль").click();
   await button(page, "Зимняя ночь").click();
   await expect(desc).toContainText("Анна");
   await expect(desc).toContainText("Создано в конструкторе");
+  await button(page, "Текст").click();
   await button(page, "Готовое").click();
   await button(page, "Свой текст").click();
   await expect(page.locator("textarea")).toHaveValue("Мир\n<em>Снег</em>");
+  await button(page, "Ещё").click();
+  await button(page, "Сбросить открытку").click();
   await button(page, "Сбросить").click();
   await expect(desc).toHaveText(original!);
+  await button(page, "Подпись").click();
   await expect(page.locator("input[name=sender]")).toHaveValue("");
   await expect(page.locator("#fields")).toBeVisible();
 });
@@ -149,18 +172,19 @@ test("private draft and no share support", async ({ page, context }) => {
   page.on("request", (r) => urls.push(r.url() + (r.postData() || "")));
   await page.evaluate(() => Object.defineProperty(navigator, "share", { value: undefined }));
   const marker = "PrivateTest7329";
+  await button(page, "Текст").click();
   await button(page, "Свой текст").click();
   await page.fill("textarea", marker);
+  await button(page, "Подпись").click();
   await page.fill("input[name=recipient]", marker);
   await page.fill("input[name=sender]", marker);
   await expect(button(page, "Поделиться")).toBeEnabled();
   await button(page, "Поделиться").click();
   await expect(page.getByText(/Системное меню/)).toHaveCount(0);
-  await Promise.all([page.waitForEvent("download"), button(page, "Instagram").click()]);
+  await button(page, "Instagram").click();
   await expect(page.locator(".igHelp")).toContainText("Сохрани");
-  await expect(page.getByRole("dialog").getByRole("link", { name: "Открыть PNG" })).toHaveAttribute("href", /^blob:/);
-  await expect(page.getByRole("link", { name: "Открыть Instagram" })).toHaveAttribute("href", "https://www.instagram.com/");
-  await button(page, "Закрыть").click();
+  await Promise.all([page.waitForEvent("download"), button(page, "Сохранить изображение").click()]);
+  await expect(page.getByText("Открыть PNG")).toHaveAttribute("href", /^blob:/);
   expect(
     JSON.stringify([
       urls,
@@ -185,29 +209,32 @@ test("sharing current PNG, cancellation, rejection and unsupported file", async 
         tmp.width = img.width;
         tmp.height = img.height;
         tmp.getContext("2d")!.drawImage(img, 0, 0);
-        const original = document.querySelector<HTMLCanvasElement>(".poster .activeCard")!;
+        const original = document.querySelector<HTMLCanvasElement>(".poster canvas")!;
         document.body.dataset.shared = String(
           tmp.toDataURL() === original.toDataURL() && file.type === "image/png",
         );
         if (document.body.dataset.throw) throw new DOMException("", document.body.dataset.throw);
       },
     });
-    Object.defineProperty(navigator, "canShare", { value: () => !document.body.dataset.unsupported });
+    Object.defineProperty(navigator, "canShare", {
+      value: () => !document.body.dataset.unsupported,
+    });
   });
+  await button(page, "Текст").click();
   await button(page, "Свой текст").click();
   await page.fill("textarea", "Один");
   await expect(save(page)).toBeEnabled();
   await page.fill("textarea", "Два");
   expect(await button(page, "Поделиться").isDisabled()).toBe(true);
   await button(page, "Поделиться").click();
-  await button(page, "Instagram").click();
+  await button(page, "Системное меню (PNG)").click();
   await expect(page.locator("body")).toHaveAttribute("data-shared", "true");
   for (const name of ["AbortError", "NotAllowedError"]) {
     await page.evaluate((n) => {
       document.body.dataset.throw = n;
       delete document.body.dataset.shared;
     }, name);
-    await button(page, "Instagram").click();
+    await button(page, "Системное меню (PNG)").click();
     await expect(page.locator("body")).toHaveAttribute("data-shared", "true");
     if (name === "AbortError") await expect(page.locator(".feedback")).toBeEmpty();
     else await expect(page.locator(".feedback")).toContainText("Не удалось");
@@ -217,12 +244,12 @@ test("sharing current PNG, cancellation, rejection and unsupported file", async 
   });
   await button(page, "Закрыть").click();
   await button(page, "Поделиться").click();
-  await Promise.all([page.waitForEvent("download"), button(page, "Instagram").click()]);
-  await expect(page.getByRole("link", { name: "Открыть Instagram" })).toBeVisible();
-  await expect(page.locator("body")).not.toHaveAttribute("data-sent-url", /#v1\./);
+  await button(page, "Системное меню (ссылка)").click();
+  await expect(page.locator("body")).toHaveAttribute("data-sent-url", /#v1\./);
 });
 
 test("null blob and exceptions can be retried", async ({ page }) => {
+  await button(page, "Текст").click();
   await button(page, "Свой текст").click();
   await page.evaluate(() => {
     const real = HTMLCanvasElement.prototype.toBlob;
@@ -244,6 +271,7 @@ test("null blob and exceptions can be retried", async ({ page }) => {
 test("mobile style navigation, Unicode, fresh download and reset", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await button(page, "Предыдущий стиль").click();
+  await button(page, "Стиль").click();
   await expect
     .poll(() =>
       button(page, templates[templates.length - 1].name).evaluate((el) => {
@@ -252,11 +280,15 @@ test("mobile style navigation, Unicode, fresh download and reset", async ({ page
       }),
     )
     .toBe(true);
+  await button(page, "Текст").click();
   await button(page, "Свой текст").click();
   await page.fill("textarea", "С Новым годом!\n2027 • Dushanbe 👩🏽‍🎓");
   await expect(page.locator("#length")).toHaveText("32 / 220");
   await download(page);
+  await button(page, "Ещё").click();
+  await button(page, "Сбросить открытку").click();
   await button(page, "Сбросить").click();
+  await button(page, "Стиль").click();
   await expect
     .poll(() =>
       button(page, "Фирменный").evaluate((el) => {
@@ -267,12 +299,18 @@ test("mobile style navigation, Unicode, fresh download and reset", async ({ page
     .toBe(true);
 });
 
-test("random greeting follows the category and leaves the card and draft intact", async ({ page }) => {
+test("random greeting follows the category and leaves the card and draft intact", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 375, height: 667 });
+  await button(page, "Стиль").click();
   await button(page, "Университет").click();
+  await button(page, "Текст").click();
   await button(page, "Свой текст").click();
   await page.fill("textarea", "Зимний вечер");
+  await button(page, "Подпись").click();
   await page.fill("#recipient", "Дорогая Мадина!");
+  await button(page, "Текст").click();
   await button(page, "Готовое").click();
   for (let i = 0; i < 5; i++) {
     const last = await page.locator(".wish p").textContent();
@@ -286,16 +324,18 @@ test("random greeting follows the category and leaves the card and draft intact"
     await expect(page.locator("#description")).toContainText(next!);
   }
   await expect(page.locator("#description")).toContainText("Дорогая Мадина!");
+  await button(page, "Стиль").click();
   await expect(button(page, "Университет")).toHaveAttribute("aria-pressed", "true");
-  await button(page, "Посмотреть открытку").click();
-  await expect(page.locator("#preview")).toBeFocused();
+  await button(page, "Свернуть панель").click();
+  await expect(button(page, "Стиль")).toBeFocused();
+  await button(page, "Текст").click();
   await expect(canvas(page)).toBeInViewport({ ratio: 0.98 });
   await button(page, "Свой текст").click();
   await expect(page.locator("textarea")).toHaveValue("Зимний вечер");
 });
 test("motion responds to reduced motion preferences", async ({ page }) => {
   await page.evaluate(() => {
-    const el = document.querySelector<HTMLCanvasElement>(".poster .activeCard")!;
+    const el = document.querySelector<HTMLCanvasElement>(".poster canvas")!;
     const animate = el.animate.bind(el);
     el.animate = (frames, options) => {
       el.dataset.duration = String(typeof options === "object" ? options.duration : options);
@@ -303,7 +343,8 @@ test("motion responds to reduced motion preferences", async ({ page }) => {
     };
   });
   await button(page, "Следующий стиль").click();
-  await expect(canvas(page)).toHaveAttribute("data-duration", "300");
+  await button(page, "Текст").click();
+  await expect(canvas(page)).toHaveAttribute("data-duration", "220");
   await button(page, "Следующее пожелание").click();
   await expect(canvas(page)).toHaveAttribute("data-duration", "145");
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -314,19 +355,24 @@ test("motion responds to reduced motion preferences", async ({ page }) => {
 });
 test("responsive, keyboard and focus", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  for (const format of Object.values(formats)) {
+  for (const name of [
+    "Ещё",
+    "Предыдущий стиль",
+    "Открыть на весь экран",
+    "Следующий стиль",
+    "Стиль",
+    "Текст",
+    "Подпись",
+    "Формат",
+  ]) {
     await page.keyboard.press("Tab");
-    await expect(button(page, format.name)).toBeFocused();
+    await expect(button(page, name)).toBeFocused();
   }
   await page.keyboard.press("Tab");
-  await expect(button(page, "Открыть на весь экран")).toBeFocused();
-  await page.keyboard.press("Tab");
-  await expect(button(page, "Предыдущий стиль")).toBeFocused();
-  await page.keyboard.press("Tab");
-  await expect(button(page, "Следующий стиль")).toBeFocused();
-  await page.keyboard.press("Tab");
   await expect(button(page, "Фирменный")).toBeFocused();
-  expect(await page.locator(":focus").evaluate((el) => getComputedStyle(el).outlineWidth)).toBe("3px");
+  expect(await page.locator(":focus").evaluate((el) => getComputedStyle(el).outlineWidth)).toBe(
+    "3px",
+  );
   await page.keyboard.press("Tab");
   await page.keyboard.press("Enter");
   await expect(button(page, "Университет")).toHaveAttribute("aria-pressed", "true");
@@ -334,14 +380,20 @@ test("responsive, keyboard and focus", async ({ page }) => {
     [320, 568],
     [375, 667],
     [390, 844],
+    [430, 932],
     [768, 1024],
+    [1440, 900],
     [1280, 720],
     [640, 360],
     [844, 390],
   ]) {
     await page.setViewportSize({ width, height });
+    await expect(button(page, "Подпись")).toHaveAttribute("aria-controls", width < 760 ? "panel" : "section-2");
+    if (!(await page.locator("#sender").isVisible())) await button(page, "Подпись").click();
     await page.locator("input[name=sender]").focus();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      width,
+    );
     expect(
       await page.evaluate(() =>
         Array.from(document.querySelectorAll("button,input,select")).every((el) => {
@@ -370,10 +422,14 @@ test("private link, social destinations, clipboard, fresh device and damaged fra
       },
     }),
   );
+  await button(page, "Формат").click();
   await button(page, formats.square.name).click();
+  await button(page, "Стиль").click();
   await button(page, "Университет").click();
+  await button(page, "Текст").click();
   await button(page, "Свой текст").click();
   await page.fill("textarea", text);
+  await button(page, "Подпись").click();
   await page.fill("#recipient", name);
   await page.fill("#sender", sender);
   await button(page, "Поделиться").click();
@@ -389,9 +445,13 @@ test("private link, social destinations, clipboard, fresh device and damaged fra
     const a = page.getByRole("link", { name: network });
     const target = new URL((await a.getAttribute("href"))!);
     expect(target.host).toBe(host);
-    expect(target.searchParams.get(param)).toBe(network === "WhatsApp" ? text + "\n\n" + url : url);
+    expect(target.searchParams.get(param)).toBe(url);
   }
-  await expect(button(page, "Скопировать текст публикации")).toHaveCount(0);
+  await button(page, "Скопировать текст публикации").click();
+  await expect(page.locator("body")).toHaveAttribute(
+    "data-clip",
+    [name, text, sender].join("\n\n"),
+  );
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.fill("#sender", "Новая подпись");
@@ -427,7 +487,7 @@ test("private link, social destinations, clipboard, fresh device and damaged fra
     await expect(receiver.getByText("Открытка не открылась")).toBeVisible();
     await expect(receiver.locator("canvas")).toHaveCount(0);
     await receiver.getByRole("link", { name: "Создать свою открытку" }).click();
-    await expect(receiver.locator(".strip")).toBeVisible();
+    await expect(receiver.locator(".tools")).toBeVisible();
   } finally {
     await receiver.close();
   }
@@ -478,6 +538,7 @@ test("fullscreen uses current pixels, fits the screen and restores focus", async
         { width: 844, height: 390 },
       ][index],
     );
+    if (!(await page.locator(".formats").isVisible())) await button(page, "Формат").click();
     await button(page, format.name).click();
     await expect(save(page)).toBeEnabled();
     await expand.focus();
@@ -488,7 +549,7 @@ test("fullscreen uses current pixels, fits the screen and restores focus", async
       await full.evaluate(
         (el) =>
           (el as HTMLCanvasElement).toDataURL() ===
-          document.querySelector<HTMLCanvasElement>(".poster .activeCard")!.toDataURL(),
+          document.querySelector<HTMLCanvasElement>(".poster canvas")!.toDataURL(),
       ),
     ).toBe(true);
     if (index === 1) await button(page, "Закрыть").click();
@@ -497,164 +558,126 @@ test("fullscreen uses current pixels, fits the screen and restores focus", async
   }
 });
 
-test("keyboard carousel snaps to whole thumbnails at every width", async ({ page }) => {
+test("gallery keeps the focused thumbnail visible", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  const strip = page.locator(".strip");
-  for (const width of [320, 375, 390, 768, 1280, 1440]) {
+  for (const width of [320, 375, 390, 430, 768, 1440]) {
     await page.setViewportSize({ width, height: 844 });
-    await button(page, "Следующий стиль").focus();
+    if (!(await page.locator(".strip").isVisible())) await button(page, "Стиль").click();
+    if (width >= 760) {
+      await expect(page.locator(".moreStyles")).toBeVisible();
+      if (await button(page, "Все 14 стилей").isVisible())
+        await button(page, "Все 14 стилей").click();
+    }
+    await expect(page.locator(".strip button:visible")).toHaveCount(14);
+    await button(page, "Формат").focus();
     for (const style of templates) {
       await page.keyboard.press("Tab");
       await expect(button(page, style.name)).toBeFocused();
-      await expect
-        .poll(
-          () =>
-            strip.evaluate((el) => {
-              const bounds = el.getBoundingClientRect();
-              return Array.from(el.children).every((child) => {
-                const rect = child.getBoundingClientRect();
-                const visible = rect.right <= bounds.right - 5 && rect.left >= bounds.left + 5;
-                return (
-                  visible ||
-                  (!child.matches(":focus") &&
-                    (rect.right <= bounds.left + 1 || rect.left >= bounds.right - 1))
-                );
-              });
-            }),
-          { timeout: 1500 },
-        )
-        .toBe(true);
+      await expect(button(page, style.name)).toBeInViewport({ ratio: 0.99 });
     }
   }
 });
 
-
-test("card-first preview swipes through styles without changing greeting or opening fullscreen", async ({ page }) => {
+test("swipe during loading, dismiss sheet and cancel reset", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  const expand = button(page, "Открыть на весь экран");
-  await expect(expand).toBeVisible();
-  const bounds = (await canvas(page).boundingBox())!;
-  expect(bounds.width).toBeGreaterThanOrEqual(300);
-  const text = await page.locator(".wish p").textContent();
-  await page.mouse.move(bounds.x + bounds.width * 0.8, bounds.y + bounds.height * 0.5);
-  await page.mouse.down();
-  await page.mouse.move(bounds.x + bounds.width * 0.2, bounds.y + bounds.height * 0.5, { steps: 8 });
-  await page.mouse.up();
-  await expect(button(page, "Университет")).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.locator(".wish p")).toHaveText(text!);
-  await expect(save(page)).toBeEnabled();
-  await expect(expand).toBeVisible();
-  await expand.focus();
-  await page.keyboard.press("ArrowLeft");
-  await expect(button(page, "Фирменный")).toHaveAttribute("aria-pressed", "true");
-  await expect(save(page)).toBeEnabled();
-});
-
-
-test("neighbour artwork preloads before navigation", async ({ page }) => {
-  await expect.poll(() => page.evaluate(() =>
-    performance.getEntriesByType("resource").some((entry) =>
-      new URL(entry.name).pathname === "/assets/campus.webp"),
-  )).toBe(true);
-  await button(page, "Следующий стиль").click();
-  await expect(button(page, "Университет")).toHaveAttribute("aria-pressed", "true");
-  await expect(save(page)).toBeEnabled();
-});
-
-
-test("card stack prepares adjacent personalised previews and snaps back on a short drag", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.locator(".stackLeft")).toBeVisible();
-  await expect(page.locator(".stackRight")).toBeVisible();
-  await expect(page.locator(".stackLeft")).toHaveAttribute("data-style", String(templates.length - 1));
-  await expect(page.locator(".stackRight")).toHaveAttribute("data-style", "1");
-  const bounds = (await canvas(page).boundingBox())!;
-  const x = bounds.x + bounds.width / 2;
-  const y = bounds.y + bounds.height / 2;
-  await page.mouse.move(x, y);
-  await page.mouse.down();
-  await page.mouse.move(x - 18, y, { steps: 3 });
-  await expect.poll(() => canvas(page).evaluate((el) => el.style.transform)).toContain("rotate");
-  await page.mouse.up();
-  await expect(button(page, "Фирменный")).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect.poll(() => canvas(page).evaluate((el) => el.style.transform)).toBe("");
-  await expect(save(page)).toBeEnabled();
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await button(page, "Следующий стиль").click();
-  await expect(button(page, "Университет")).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator(".stackLeft")).toHaveAttribute("data-style", "0");
-  await expect(save(page)).toBeEnabled();
-});
-
-
-test("stack drag reversal, cancelled capture and rapid navigation leave no stale layers", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  const expand = button(page, "Открыть на весь экран");
-  await expect(page.locator(".stackRight")).toBeVisible();
-  const box = (await expand.boundingBox())!;
-  const x = box.x + box.width / 2;
-  const y = box.y + box.height / 2;
-  await page.mouse.move(x, y);
-  await page.mouse.down();
-  await page.mouse.move(x - 45, y, { steps: 5 });
-  await page.mouse.move(x, y, { steps: 5 });
-  await page.mouse.up();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(button(page, "Фирменный")).toHaveAttribute("aria-pressed", "true");
-
-  await page.mouse.move(x, y);
-  await page.mouse.down();
-  await page.mouse.move(x - 30, y, { steps: 4 });
-  await expand.evaluate((el) => el.dispatchEvent(new PointerEvent("pointercancel", { pointerId: 1, bubbles: true })));
-  await page.mouse.up();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-
-  for (let i = 0; i < 4; i++) {
-    await button(page, "Следующий стиль").click();
-  }
-  await expect(save(page)).toBeEnabled();
-  await expect(button(page, templates[4].name)).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator(".stackLeft")).toHaveAttribute("data-style", "3");
-  await expect(page.locator(".stackRight")).toHaveAttribute("data-style", "5");
-  await expect(page.locator(".outgoingCard")).toBeHidden();
-  await expect(page.locator(".cardStack")).not.toHaveAttribute("data-outgoing-side");
-  await expect(page.locator(".stackRight")).toHaveCSS("filter", "blur(0.8px)");
-  await expect(canvas(page)).toHaveCSS("filter", "none");
-  await expand.click();
-  await expect(page.getByRole("dialog")).toBeVisible();
-});
-
-
-test("swipe while artwork is unavailable, then export only the last selected card", async ({ page }) => {
-  let release!: () => void;
-  const blocked = new Promise<void>((resolve) => { release = resolve; });
-  await page.route("**/assets/**/*.webp", async (route) => {
-    await blocked;
-    await route.continue().catch(() => {});
+  let resume!: () => void;
+  const waiting = new Promise<void>((resolve) => {
+    resume = resolve;
   });
-  try {
-    await page.reload({ waitUntil: "domcontentloaded" });
-    await expect(page.getByText("Ваша открытка собирается…")).toBeVisible();
-    await expect(page.locator(".actions .primary")).toBeDisabled();
-    const hit = button(page, "Листать открытки");
-    const box = (await hit.boundingBox())!;
-    const x = box.x + box.width * .75;
-    const y = box.y + box.height * .5;
-    for (let i = 0; i < 3; i++) {
-      await page.mouse.move(x, y);
-      await page.mouse.down();
-      await page.mouse.move(x - box.width * .55, y, { steps: 4 });
-      await page.mouse.up();
-    }
-    await expect(button(page, templates[3].name)).toHaveAttribute("aria-pressed", "true");
-    await expect(page.getByText("Ваша открытка собирается…")).toBeVisible();
-    await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(page.locator(".actions .primary")).toBeDisabled();
-  } finally { release(); }
+  await page.route("**/assets/campus.webp", async (route) => {
+    await waiting;
+    await route.continue();
+  });
+  const swipe = async () => {
+    await page.mouse.move(280, 260);
+    await page.mouse.down();
+    await page.mouse.move(98, 264, { steps: 5 });
+    await page.mouse.up();
+  };
+  await swipe();
+  await expect(page.locator(".veil")).toBeVisible();
+  await swipe();
+  resume();
+  await expect(page.locator(".caption")).toContainText(templates[2].name);
   await expect(save(page)).toBeEnabled();
-  await expect(page.locator("#description")).toContainText(templates[3].name);
-  await download(page);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await button(page, "Стиль").click();
+  await expect(page.locator(".strip button")).toHaveCount(14);
+  await page.locator(".inspector").evaluate(async (el) => {
+    await Promise.allSettled(el.getAnimations().map((a) => a.finished));
+  });
+  const y = (await canvas(page).boundingBox())!.y;
+  for (const name of ["Текст", "Подпись", "Формат"]) {
+    await button(page, name).click();
+    expect((await canvas(page).boundingBox())!.y).toBeCloseTo(y, 0);
+  }
+  const handle = (await page.locator(".handle").boundingBox())!;
+  await page.mouse.move(190, handle.y + 15);
+  await page.mouse.down();
+  await page.mouse.move(190, handle.y + 110, { steps: 6 });
+  await page.mouse.up();
+  await expect(page.locator("#panel")).toBeHidden();
+  await button(page, "Ещё").click();
+  await button(page, "Сбросить открытку").click();
+  await button(page, "Отмена").click();
+  await expect(page.locator(".caption")).toContainText(templates[2].name);
+});
+
+test("short visual viewport keeps focused fields and actions in reach", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await button(page, "Подпись").click();
+  await page.fill("#sender", "Мадина");
+  await page.setViewportSize({ width: 375, height: 351 });
+  for (const field of ["#recipient", "#sender"]) {
+    await page.locator(field).focus();
+    await expect(page.locator(field)).toBeInViewport({ ratio: 0.98 });
+    await expect(save(page)).toBeInViewport({ ratio: 0.98 });
+  }
+  await button(page, "Текст").click();
+  await button(page, "Свой текст").click();
+  await page.fill("textarea", "С Новым годом!");
+  await expect(page.locator("textarea")).toBeInViewport({ ratio: 0.98 });
+  await expect(button(page, "Поделиться")).toBeInViewport({ ratio: 0.98 });
+});
+
+test("desktop inspector scrolls independently, expands and follows the current section", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const width of [768, 1440, 1920, 2560]) {
+    await page.setViewportSize({
+      width,
+      height: width === 768 ? 1024 : Math.round(width * 0.5625),
+    });
+    const panel = page.locator("#panel");
+    await expect(panel.locator(":scope > section")).toHaveCount(4);
+    await button(page, "Стиль").click();
+    await expect(page.locator(".strip button:visible")).toHaveCount(6);
+    const origin = await canvas(page).boundingBox();
+    const nav = await page.locator(".tools").boundingBox();
+    for (const [i, name] of ["Текст", "Подпись", "Формат"].entries()) {
+      await button(page, name).click();
+      await expect(page.locator("#section-" + (i + 1) + " h2")).toBeInViewport({ ratio: 1 });
+      await expect(button(page, name)).toHaveAttribute("aria-pressed", "true");
+      expect(await canvas(page).boundingBox()).toEqual(origin);
+      expect(await page.locator(".tools").boundingBox()).toEqual(nav);
+    }
+    await panel.evaluate((el) => el.scrollTo(0, 0));
+    await expect(button(page, "Стиль")).toHaveAttribute("aria-pressed", "true");
+    await button(page, "Все 14 стилей").click();
+    await expect(page.locator(".strip button:visible")).toHaveCount(14);
+    expect(
+      await page.locator(".strip").evaluate((el) => el.scrollHeight <= el.clientHeight + 1),
+    ).toBe(true);
+    await button(page, "Свернуть").click();
+  }
+  await button(page, "Предыдущий стиль").click();
+  await expect(button(page, templates[13].name)).toBeInViewport({ ratio: 0.99 });
+  await button(page, "Подпись").click();
+  await page.fill("#sender", "Студсовет");
+  const top = await page.locator("#panel").evaluate((el) => el.scrollTop);
+  await button(page, "Следующий стиль").click();
+  await expect(save(page)).toBeEnabled();
+  await expect(page.locator("#sender")).toHaveValue("Студсовет");
+  expect(await page.locator("#panel").evaluate((el) => el.scrollTop)).toBe(top);
 });

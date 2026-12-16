@@ -1,0 +1,80 @@
+/* Keep lighting in the preview. The export and fullscreen copy read the bare canvas. */
+:is(.studio .deck, .received .stage) .poster {
+  --bevel: clamp(3px, 0.4vw, 6px);
+  isolation: isolate;
+  border-radius: clamp(12px, 1.65vw, 26px);
+  background:
+    radial-gradient(ellipse at 82% 12%, #f9fdff99, transparent 45%),
+    linear-gradient(135deg, #b0ccff, #e2eeff 24%, #fcfdff 45%, #f0f6ff 60%, #c7dfff 85%, #99bcf5);
+  box-shadow:
+    0 0 0 1px #fff,
+    0 2px 0 3px #c9e6ff92,
+    0 6px 10px #102c6730,
+    0 19px 36px #081b5f52;
+}
+.poster > canvas {
+  border-radius: inherit;
+  mix-blend-mode: multiply;
+}
+.iceMask {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 27% 3% at 19% 0%, #fff, transparent),
+    radial-gradient(ellipse 2% 21% at 100% 78%, #edfbffb8, transparent),
+    radial-gradient(ellipse 27% 2% at 74% 100%, #e8faffdb, transparent),
+    linear-gradient(
+      128deg,
+      #ffffff47,
+      transparent 14%,
+      transparent 31%,
+      #ffffff15 37%,
+      transparent 37.2%,
+      transparent 76%,
+      #aadfff18 92%,
+      #ffffff36
+    );
+  box-shadow:
+    inset 0 0 0 1px #ffffffdc,
+    inset 2px 2px var(--bevel) #fff,
+    inset -2px -3px var(--bevel) #d0eeffca,
+    inset 0 0 calc(var(--bevel) * 4) #a5d3ffb0;
+}
+.iceMask:before,
+.iceMask:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url(/ice/frost.svg) left top / 36% auto no-repeat;
+  mask-image:
+    linear-gradient(to right, #000, transparent 6%),
+    linear-gradient(to bottom, #000, transparent 6%);
+  opacity: 0.89;
+  transform: scaleX(-1);
+}
+.iceMask:after {
+  transform: scaleY(-1);
+}
+.studio[data-still] .iceMask,
+.poster:has(.veil) .iceMask {
+  display: none;
+}
+.studio[data-still] .poster > canvas {
+  mix-blend-mode: normal;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .poster > canvas,
+  .studio .strip .thumb canvas {
+    mix-blend-mode: normal;
+  }
+  .studio .deck .behind canvas {
+    opacity: 1;
+  }
+  .iceMask,
+  .studio .thumb:after {
+    display: none;
+  }
+}
