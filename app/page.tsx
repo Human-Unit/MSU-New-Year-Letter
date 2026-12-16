@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 import { useAssets } from "./useAssets";
 import { initial, formats, type Format, randomGreeting, type Model } from "../lib/cards/model";
 import { greetings } from "../lib/cards/greetings";
+import { templates } from "../lib/cards/templates";
 import { count } from "../lib/cards/text-layout";
 import { CardPreview, Styles, type Result } from "./CardPreview";
 import { Actions } from "./Actions";
@@ -19,6 +20,9 @@ export default function Page() {
     [],
   );
   const choose = useCallback((style: number) => patch({ style }), [patch]);
+  const navigate = useCallback((direction: number) => {
+    setModel((prev) => ({ ...prev, style: (prev.style + direction + templates.length) % templates.length }));
+  }, []);
   const items = greetings[model.category].items;
   const move = (by: number) => patch({ choice: (model.choice + items.length + by) % items.length });
   const error = failed
@@ -28,7 +32,7 @@ export default function Page() {
       : current?.error;
 
   return (
-    <main>
+    <main className="editor">
       <header>
         <div className="brand">
           <span className="logo" role="img" aria-label="Студенческий совет ФМГУ" />
@@ -66,10 +70,23 @@ export default function Page() {
             assets={assets}
             report={report}
             invalid={current?.retry ? undefined : error}
+            navigate={navigate}
           />
+          <div className="cardNavigation" aria-label="Переключение открыток">
+            <button aria-label="Предыдущий стиль" onClick={() => navigate(-1)}>
+              <Icon name="left" />
+            </button>
+            <div className="cardPosition" aria-live="polite" aria-atomic="true">
+              <strong>{templates[model.style].name}</strong>
+              <small>{model.style + 1} / {templates.length} <span aria-hidden="true">·</span> Листай открытку</small>
+            </div>
+            <button aria-label="Следующий стиль" onClick={() => navigate(1)}>
+              <Icon name="right" />
+            </button>
+          </div>
         </div>
         <div className="controls">
-          <section>
+          <section className="stylePicker">
             <Styles format={model.format} selected={model.style} assets={assets} choose={choose} />
           </section>
 
@@ -165,6 +182,7 @@ export default function Page() {
           </section>
 
           <section className="personal" aria-label="Персонализировать">
+            <div className="personalHead"><h2>Личные детали</h2><small>Необязательно</small></div>
             <div id="fields">
               {(["recipient", "sender"] as const).map((key) => {
                 const n = count(model[key]);

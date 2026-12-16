@@ -527,3 +527,27 @@ test("keyboard carousel snaps to whole thumbnails at every width", async ({ page
     }
   }
 });
+
+
+test("card-first preview swipes through styles without changing greeting or opening fullscreen", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const expand = button(page, "Открыть на весь экран");
+  await expect(expand).toBeVisible();
+  const bounds = (await canvas(page).boundingBox())!;
+  expect(bounds.width).toBeGreaterThanOrEqual(300);
+  const text = await page.locator(".wish p").textContent();
+  await page.mouse.move(bounds.x + bounds.width * 0.8, bounds.y + bounds.height * 0.5);
+  await page.mouse.down();
+  await page.mouse.move(bounds.x + bounds.width * 0.2, bounds.y + bounds.height * 0.5, { steps: 8 });
+  await page.mouse.up();
+  await expect(button(page, "Университет")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator(".wish p")).toHaveText(text!);
+  await expect(save(page)).toBeEnabled();
+  await expect(expand).toBeVisible();
+  await expand.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(button(page, "Фирменный")).toHaveAttribute("aria-pressed", "true");
+  await expect(save(page)).toBeEnabled();
+});
