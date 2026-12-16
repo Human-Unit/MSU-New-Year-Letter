@@ -638,8 +638,8 @@ test("swipe while artwork is unavailable, then export only the last selected car
   try {
     await page.reload({ waitUntil: "domcontentloaded" });
     await expect(page.getByText("Ваша открытка собирается…")).toBeVisible();
-    await expect(save(page)).toBeDisabled();
-    const hit = button(page, "Открыть на весь экран");
+    await expect(page.locator(".actions .primary")).toBeDisabled();
+    const hit = button(page, "Листать открытки");
     const box = (await hit.boundingBox())!;
     const x = box.x + box.width * .75;
     const y = box.y + box.height * .5;
@@ -652,7 +652,7 @@ test("swipe while artwork is unavailable, then export only the last selected car
     await expect(button(page, templates[3].name)).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByText("Ваша открытка собирается…")).toBeVisible();
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(save(page)).toBeDisabled();
+    await expect(page.locator(".actions .primary")).toBeDisabled();
   } finally { release(); }
   await expect(save(page)).toBeEnabled();
   await expect(page.locator("#description")).toContainText(templates[3].name);

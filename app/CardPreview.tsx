@@ -402,8 +402,8 @@ export function CardPreview({
         {(navigate || readyForFullscreen) && (
           <button
             className="expand"
-            aria-label="Открыть на весь экран"
-            aria-haspopup="dialog"
+            aria-label={readyForFullscreen ? "Открыть на весь экран" : "Листать открытки"}
+            aria-haspopup={readyForFullscreen ? "dialog" : undefined}
             onPointerDown={(event) => {
               if (!navigate || !event.isPrimary || event.button !== 0) return;
               if (gesture.current) {
