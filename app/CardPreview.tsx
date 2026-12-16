@@ -1,5 +1,5 @@
 import { memo, useLayoutEffect, useEffect, useRef, useState } from "react";
-import { type Assets, type Artwork, loadArt } from "../lib/cards/assets";
+import { type Assets, type Artwork, loadArt, cachedArt } from "../lib/cards/assets";
 import { credit, formats, initial, message, type Model } from "../lib/cards/model";
 import { renderCard } from "../lib/cards/render";
 import { templates } from "../lib/cards/templates";
@@ -7,6 +7,22 @@ import { createFile } from "../lib/cards/export";
 import { Flake, Icon } from "./icons";
 
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const wrap = (index: number) => (index + templates.length) % templates.length;
+const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(high, n));
+
+// At rest, the neighbouring sheets peek from behind the active card.
+function sidePose(side: number, lift = 0) {
+  const remaining = 1 - clamp(lift, 0, 1);
+  return `translate3d(${side * 15 * remaining}%, ${3.5 * remaining}%, 0) rotate(${side * 6 * remaining}deg) scale(${1 - 0.09 * remaining})`;
+}
+function activePose(dx: number, width: number) {
+  return `translate3d(${dx}px, ${Math.abs(dx) * 0.035}px, 0) rotate(${clamp(dx / width * 19, -16, 16)}deg)`;
+}
+const spring = { duration: 300, easing: "cubic-bezier(.18,.85,.32,1.05)" };
+type Gesture = {
+  id: number; x: number; y: number; width: number;
+  lastX: number; lastTime: number; velocity: number; maxTravel: number; axis?: "x" | "y";
+};
 
 function reveal(row: HTMLElement, index: number, instant = false) {
   const item = row.children[index] as HTMLElement | undefined;
@@ -136,20 +152,51 @@ export function CardPreview({
   const ref = useRef<HTMLCanvasElement>(null);
   const full = useRef<HTMLDialogElement>(null);
   const outgoing = useRef<HTMLCanvasElement>(null);
-  const dragAnimation = useRef<Animation | undefined>(undefined);
-  const gesture = useRef<{ id: number; x: number; y: number } | null>(null);
+  const left = useRef<HTMLCanvasElement>(null);
+  const right = useRef<HTMLCanvasElement>(null);
+  const motion = useRef<Animation[]>([]);
+  const gesture = useRef<Gesture | null>(null);
   const suppressClick = useRef(false);
-  function settleDrag(animate: boolean) {
-    const canvas = ref.current;
-    if (!canvas) return;
-    const transform = canvas.style.transform;
-    canvas.style.transform = "";
-    dragAnimation.current?.cancel();
-    if (animate && transform && !reduced()) {
-      dragAnimation.current = canvas.animate(
-        [{ transform }, { transform: "none" }],
-        { duration: 160, easing: "cubic-bezier(.2,.8,.2,1)" },
-      );
+  const waiting = useRef(false);
+  const poster = useRef<HTMLDivElement>(null);
+
+  function stopMotion() {
+    motion.current.forEach((animation) => animation.cancel());
+    motion.current = [];
+    if (outgoing.current) outgoing.current.hidden = true;
+    poster.current?.removeAttribute("data-outgoing-side");
+  }
+
+  function resetPose(animate: boolean) {
+    const layers = [ref.current, left.current, right.current];
+    const starts = layers.map((layer) => layer?.style.transform || "");
+    const filters = layers.map((layer) => layer?.style.filter || "");
+    stopMotion();
+    layers.forEach((layer, i) => {
+      if (!layer) return;
+      layer.style.transform = "";
+      layer.style.filter = "";
+      const target = i === 0 ? "none" : sidePose(i === 1 ? -1 : 1);
+      const filter = i === 0 ? "none" : "blur(.8px)";
+      if (animate && starts[i] && !reduced()) {
+        motion.current.push(layer.animate(
+          [{ transform: starts[i], filter: filters[i] || filter }, { transform: target, filter }],
+          { duration: 340, easing: "cubic-bezier(.18,.86,.34,1.12)" },
+        ));
+      }
+    });
+  }
+
+  function moveStack(dx: number, width: number) {
+    if (reduced()) return;
+    const offset = clamp(dx, -width * 0.95, width * 0.95);
+    const lift = clamp(Math.abs(offset) / (width * 0.62), 0, 1);
+    if (ref.current) ref.current.style.transform = activePose(offset, width);
+    for (const [layer, side] of [[left.current, -1], [right.current, 1]] as const) {
+      if (!layer) continue;
+      const progress = offset * side < 0 ? lift : 0;
+      layer.style.transform = sidePose(side, progress);
+      layer.style.filter = `blur(${0.8 * (1 - progress)}px)`;
     }
   }
   function expand() {
@@ -163,6 +210,48 @@ export function CardPreview({
   }
   const previous = useRef<Model | undefined>(undefined);
   const [drawn, setDrawn] = useState<Model>();
+
+  // Keep two actual personalised neighbouring previews ready. Use a half-size
+  // canvas and existing decoded full artwork, or the lightweight thumbnail art.
+  useLayoutEffect(() => {
+    if (!navigate || !drawn || !assets) return;
+    let active = true;
+    const frameIds: number[] = [];
+    const prepare = (canvas: HTMLCanvasElement | null, direction: number) => {
+      if (!canvas) return;
+      const style = wrap(drawn.style + direction);
+      const next = { ...drawn, style };
+      if (canvas.dataset.style !== String(style)) canvas.hidden = true;
+      const paint = (images: Artwork) => {
+        if (!active) return;
+        try {
+          canvas.width = 540;
+          canvas.height = formats[next.format].height / 2;
+          renderCard(canvas, next, assets, images);
+          canvas.dataset.style = String(style);
+          canvas.hidden = false;
+        } catch {
+          canvas.hidden = true;
+        }
+      };
+      const cached = cachedArt(style);
+      if (cached) paint(cached);
+      else {
+        loadArt(style, true).then((images) => {
+          if (active) frameIds.push(requestAnimationFrame(() => paint(cachedArt(style) ?? images)));
+        }).catch(() => {
+          // An optional side layer must never block the active card or export.
+        });
+      }
+    };
+    prepare(left.current, -1);
+    prepare(right.current, 1);
+    return () => {
+      active = false;
+      frameIds.forEach(cancelAnimationFrame);
+    };
+  }, [navigate, drawn, assets]);
+
   useEffect(() => {
     if (!assets || !art) return;
     let active = true;
@@ -179,6 +268,23 @@ export function CardPreview({
       const changed = prev && !model.custom && message(prev) !== message(model);
       const animate = (switched || changed) && !reduced();
       const old = outgoing.current;
+      const incoming = direction > 0 ? right.current : left.current;
+      const oldStart = canvas.style.transform || "none";
+      const incomingStart = incoming?.dataset.style === String(model.style) && !incoming.hidden
+        ? incoming.style.transform || sidePose(direction)
+        : sidePose(direction);
+      const incomingBlur = incoming?.style.filter || "blur(.8px)";
+      motion.current.forEach((animation) => animation.cancel());
+      motion.current = [];
+      canvas.style.transform = "";
+      for (const layer of [left.current, right.current]) {
+        if (layer) {
+          layer.style.transform = "";
+          layer.style.filter = "";
+        }
+      }
+      poster.current?.removeAttribute("data-outgoing-side");
+      if (old) old.hidden = true;
       if (sliding && animate && old) {
         old.width = 540;
         old.height = formats[model.format].height / 2;
@@ -187,23 +293,33 @@ export function CardPreview({
       try {
         renderCard(canvas, model, assets, art);
         previous.current = model;
+        waiting.current = false;
         setDrawn(model);
       } catch (error) {
+        waiting.current = false;
         report({ model, error: error instanceof Error ? error.message : "Проверь длину текста." });
         return;
       }
       if (sliding && animate && old) {
         old.hidden = false;
-        const timing = { duration: 260, easing: "cubic-bezier(.2,.75,.25,1)" };
+        const adjacent = prev && wrap(prev.style + direction) === model.style;
+        if (adjacent) poster.current?.setAttribute("data-outgoing-side", direction > 0 ? "left" : "right");
         exitTransition = old.animate(
-          [{ transform: "none", opacity: 1 }, { transform: "translateX(" + (-direction * 35) + "%)", opacity: 0 }],
-          timing,
+          [
+            { transform: oldStart, opacity: 1 },
+            { transform: `translate3d(${-direction * 108}%, 8%, 0) rotate(${-direction * 18}deg)`, opacity: 0 },
+          ],
+          { duration: 280, easing: "cubic-bezier(.2,.68,.3,1)" },
         );
-        exitTransition.onfinish = () => { old.hidden = true; };
+        exitTransition.onfinish = () => {
+          old.hidden = true;
+          poster.current?.removeAttribute("data-outgoing-side");
+        };
         transition = canvas.animate(
-          [{ transform: "translateX(" + (direction * 35) + "%)", opacity: 0.35 }, { transform: "none", opacity: 1 }],
-          timing,
+          [{ transform: incomingStart, filter: incomingBlur }, { transform: "none", filter: "blur(0px)" }],
+          spring,
         );
+        motion.current = [exitTransition, transition];
       } else if (animate) {
         transition = canvas.animate(
           switched
@@ -214,6 +330,7 @@ export function CardPreview({
             : [{ opacity: 0.76 }, { opacity: 1 }],
           { duration: switched ? 200 : 145, easing: "cubic-bezier(.16,1,.3,1)" },
         );
+        motion.current = [transition];
       }
       timer = window.setTimeout(
         () => {
@@ -233,6 +350,7 @@ export function CardPreview({
       transition?.cancel();
       exitTransition?.cancel();
       if (outgoing.current) outgoing.current.hidden = true;
+      poster.current?.removeAttribute("data-outgoing-side");
       cancelAnimationFrame(frame);
       clearTimeout(timer);
     };
@@ -242,8 +360,9 @@ export function CardPreview({
   const keepVisible = !!(navigate && drawn && drawn.format === model.format && !invalid);
   return (
     <div className={"stage " + model.format} id="preview" tabIndex={-1}>
-      <div className="poster">
+      <div ref={poster} className={navigate ? "poster cardStack" : "poster"}>
         <canvas
+          className="activeCard"
           width="1080"
           height={formats[model.format].height}
           ref={ref}
@@ -252,7 +371,13 @@ export function CardPreview({
           aria-describedby="description"
           aria-hidden={!!invalid || loading}
         />
-        {navigate && <canvas ref={outgoing} className="outgoingCard" aria-hidden="true" hidden width="0" height="0" />}
+        {navigate && (
+          <>
+            <canvas ref={left} className="stackNeighbour stackLeft" aria-hidden="true" hidden width="0" height="0" />
+            <canvas ref={right} className="stackNeighbour stackRight" aria-hidden="true" hidden width="0" height="0" />
+            <canvas ref={outgoing} className="outgoingCard" aria-hidden="true" hidden width="0" height="0" />
+          </>
+        )}
         <span className="sr" id="description">
           {drawn &&
             !invalid &&
@@ -274,20 +399,34 @@ export function CardPreview({
             aria-haspopup="dialog"
             onPointerDown={(event) => {
               if (!navigate || !event.isPrimary || event.button !== 0) return;
+              if (waiting.current || drawn !== model || gesture.current) {
+                suppressClick.current = true;
+                return;
+              }
               suppressClick.current = false;
-              dragAnimation.current?.cancel();
-              gesture.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+              resetPose(false);
+              gesture.current = {
+                id: event.pointerId, x: event.clientX, y: event.clientY,
+                width: event.currentTarget.clientWidth,
+                lastX: event.clientX, lastTime: event.timeStamp, velocity: 0, maxTravel: 0,
+              };
               event.currentTarget.setPointerCapture(event.pointerId);
             }}
             onPointerMove={(event) => {
               const from = gesture.current;
-              if (!from || from.id !== event.pointerId || reduced()) return;
+              if (!from || from.id !== event.pointerId) return;
               const dx = event.clientX - from.x;
               const dy = event.clientY - from.y;
-              if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.15 && ref.current) {
-                const offset = Math.max(-72, Math.min(72, dx * 0.45));
-                ref.current.style.transform = "translateX(" + offset + "px)";
+              from.maxTravel = Math.max(from.maxTravel, Math.abs(dx), Math.abs(dy));
+              if (!from.axis && from.maxTravel > 8) {
+                from.axis = Math.abs(dx) > Math.abs(dy) * 1.15 ? "x" : "y";
               }
+              if (from.axis !== "x") return;
+              const elapsed = event.timeStamp - from.lastTime;
+              if (elapsed > 0) from.velocity = (event.clientX - from.lastX) / elapsed;
+              from.lastX = event.clientX;
+              from.lastTime = event.timeStamp;
+              moveStack(dx, from.width);
             }}
             onPointerUp={(event) => {
               const from = gesture.current;
@@ -295,25 +434,42 @@ export function CardPreview({
               gesture.current = null;
               const dx = event.clientX - from.x;
               const dy = event.clientY - from.y;
-              suppressClick.current = Math.max(Math.abs(dx), Math.abs(dy)) > 15;
-              if (Math.abs(dx) >= 42 && Math.abs(dx) > Math.abs(dy) * 1.3) {
-                settleDrag(false);
-                navigate(dx < 0 ? 1 : -1);
-              } else settleDrag(true);
+              suppressClick.current = Math.max(from.maxTravel, Math.abs(dx), Math.abs(dy)) > 8;
+              const velocity = event.timeStamp - from.lastTime < 100 ? from.velocity : 0;
+              const horizontal = from.axis !== "y" && Math.abs(dx) > Math.abs(dy) * 1.2;
+              const committed = Math.abs(dx) >= Math.min(62, from.width * 0.22) ||
+                (Math.abs(dx) >= 22 && Math.abs(velocity) > 0.45 && Math.sign(velocity) === Math.sign(dx));
+              if (horizontal && committed) {
+                suppressClick.current = true;
+                const direction = dx < 0 ? 1 : -1;
+                waiting.current = true;
+                // On a cache miss, keep the last complete card centered while
+                // loading. Never leave it half offscreen or accept a stale gesture.
+                if (!cachedArt(wrap(model.style + direction))) resetPose(true);
+                navigate(direction);
+              } else resetPose(true);
             }}
-            onPointerCancel={() => {
+            onPointerCancel={(event) => {
+              if (gesture.current?.id !== event.pointerId) return;
               gesture.current = null;
               suppressClick.current = true;
-              settleDrag(true);
+              resetPose(true);
+            }}
+            onLostPointerCapture={(event) => {
+              if (gesture.current?.id !== event.pointerId) return;
+              gesture.current = null;
+              suppressClick.current = true;
+              resetPose(true);
             }}
             onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === " ") suppressClick.current = false;
               if (navigate && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
                 event.preventDefault();
                 navigate(event.key === "ArrowRight" ? 1 : -1);
               }
             }}
-            onClick={(event) => {
-              if (navigate && event.detail !== 0 && suppressClick.current) {
+            onClick={() => {
+              if (navigate && suppressClick.current) {
                 suppressClick.current = false;
                 return;
               }
