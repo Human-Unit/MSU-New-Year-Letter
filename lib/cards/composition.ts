@@ -95,6 +95,102 @@ export function compose(c: Pen, style: Style, assets: Assets, art: Artwork, h: n
   if (!story || (style.id !== "moon" && style.id !== "bridge")) brand();
 
   switch (style.id) {
+    case "cocoa":
+    case "diploma": {
+      const diploma = style.id === "diploma";
+      const top = story ? 242 : 155;
+      const end = h - (story ? 204 : square ? 101 : 133);
+      const edge = end - Math.max(total + (story ? 64 : 40), story ? 390 : square ? 270 : 315);
+      const span = edge - top;
+      const stacked = story && span > 856;
+      const size = Math.min(stacked ? 144 : 98, span / (stacked ? 6.8 : 4.45));
+      const titleY = stacked ? top : top + (span - size * 3.76) / 2;
+      const width = stacked ? 765 : 450;
+
+      // The paper edge masks the waist of the portrait. Keep the message on clear paper.
+      const artHeight = stacked ? span - size * (diploma ? 1.84 : 2.72) : span;
+      const maxWidth = stacked ? (diploma ? 735 : 1080) : 550;
+      const artImage = art[style.id]!;
+      const ratio = artImage.naturalWidth / artImage.naturalHeight;
+      const side = Math.min(maxWidth, artHeight * ratio);
+      const center = stacked ? (diploma ? 735 : 540) : 803;
+      const base = edge - (story ? 35 : 18);
+      const band = base - artHeight * (stacked ? 0.83 : 0.74);
+      c.save();
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.lineTo(1080, 0);
+      c.lineTo(1080, base - 24);
+      c.lineTo(0, edge);
+      c.closePath();
+      c.clip();
+      polygon(c, blue, 0, base - (stacked ? 140 : 40), 1080, band, 1080, edge, 0, edge);
+      star(c, stacked ? 979 : 1028, band + 66, 19, white);
+      const height = side / ratio;
+      image(style.id, center, base - height / 2 + 10, side, height);
+      c.restore();
+
+      // Measure every strip in the same coordinate system as the headline.
+      const strip = (
+        label: string,
+        x: number,
+        y: number,
+        w: number,
+        height: number,
+        bg: string,
+        fg: string,
+      ) => {
+        c.save();
+        c.translate(x, y);
+        c.transform(1, -0.078, -0.07, 1, 0, 0);
+        c.fillStyle = bg;
+        c.fillRect(0, 0, w, height);
+        const labelWidth = w - height * (diploma ? 0.34 : 1.1);
+        type(label, height * 0.17, height * 0.16, labelWidth, height * 0.68, fg, true);
+        if (!diploma) {
+          c.translate(w - height * 0.55, height * 0.51);
+          c.scale(height, height);
+          c.strokeStyle = white;
+          c.lineWidth = 0.05;
+          c.stroke(new Path2D("M0 .28 C-.56 -.25 -.07 -.42 0 -.11 C.31 -.48 .47 -.1 0 .28Z"));
+        }
+        c.restore();
+      };
+      if (diploma) {
+        strip("С Новым", 73, titleY, size * 4.98, size * 1.22, ink, white);
+        strip("годом!", 111, titleY + size * 1.12, size * 3.82, size * 1.18, white, ink);
+        const y = titleY + size * 2.48;
+        const accent = stacked ? size * 0.84 : size;
+        strip("К красному", 79, y, accent * 3.5, accent * 0.77, red, white);
+        strip("диплому!", 123, y + accent * 0.64, accent * 2.87, accent * 0.76, red, white);
+      } else {
+        headline(83, titleY, width, size, ink);
+        strip("Для вас двоих", 89, titleY + size * 2.62, size * 4.55, size * 0.83, red, white);
+      }
+      star(c, stacked ? 904 : 564, stacked ? 362 : top, story ? 31 : 17, red);
+      polygon(c, ink, 0, h - 72, 324, h, 0, h);
+      polygon(c, blue, 0, h, 1080, end + 10, 1080, h);
+      star(c, 168, h - 46, 34, red);
+      c.save();
+      c.translate(902, h - (story ? 64 : 36));
+      const radius = story ? 35 : 19;
+      c.strokeStyle = white;
+      c.lineWidth = story ? 5 : 3;
+      c.lineCap = "round";
+      c.beginPath();
+      for (let i = 0; i < 6; i++) {
+        c.rotate(Math.PI / 3);
+        c.moveTo(0, 0);
+        c.lineTo(0, radius);
+        c.moveTo(-radius * 0.22, radius * 0.76);
+        c.lineTo(0, radius * 0.56);
+        c.lineTo(radius * 0.22, radius * 0.76);
+      }
+      c.stroke();
+      c.restore();
+      type("2027", 675, h - (story ? 95 : 53), 188, story ? 62 : 34, white, true);
+      return (edge + end - total) / 2;
+    }
     case "polaris": {
       const end = h - (story ? 175 : square ? 87 : 112);
       const edge = end - Math.max(total, story ? 396 : 282);

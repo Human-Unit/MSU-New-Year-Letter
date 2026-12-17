@@ -358,5 +358,45 @@
       "height": 324,
       "size": 24012
     }
+  },
+  "cocoa": {
+    "width": 1610,
+    "height": 977,
+    "area": {
+      "left": 0,
+      "top": 0,
+      "width": 1610,
+      "height": 977
+    },
+    "full": {
+      "width": 1080,
+      "height": 655,
+      "size": 258934
+    },
+    "small": {
+      "width": 324,
+      "height": 197,
+      "size": 24394
+    }
+  },
+  "diploma": {
+    "width": 1254,
+    "height": 1254,
+    "area": {
+      "left": 0,
+      "top": 0,
+      "width": 1254,
+      "height": 1254
+    },
+    "full": {
+      "width": 960,
+      "height": 960,
+      "size": 346542
+    },
+    "small": {
+      "width": 288,
+      "height": 288,
+      "size": 25728
+    }
   }
 }

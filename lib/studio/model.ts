@@ -20,6 +20,8 @@ export const art = {
   moon: "Лунный свет",
   bridge: "На мосту",
   paper: "Бумага",
+  cocoa: "Какао для двоих",
+  diploma: "Дед Мороз с дипломом",
 };
 export const marks = {
   snow: "Снежинка",

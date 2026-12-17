@@ -93,7 +93,7 @@ for (const [key, format] of Object.entries(formats))
         await button(page, format.name).click();
         await button(page, "Стиль").click();
         if (!(await button(page, style.name).isVisible()))
-          await button(page, "Все 14 стилей").click();
+          await button(page, "Все 16 стилей").click();
         await button(page, style.name).click();
         await expect(button(page, style.name)).toHaveAttribute("aria-pressed", "true");
         await (await download(page, format.height)).saveAs(info.outputPath(style.id + ".png"));
@@ -137,7 +137,7 @@ test("catalog, custom draft, boundaries and reset", async ({ page }) => {
     }
   }
   await button(page, "Предыдущее пожелание").click();
-  await expect(desc).toContainText(greetings[5].items[5]);
+  await expect(desc).toContainText(greetings[greetings.length - 1].items[5]);
   await button(page, "Свой текст").click();
   await expect(save(page)).toBeDisabled();
   await page.fill("textarea", "я".repeat(221));
@@ -245,7 +245,7 @@ test("sharing current PNG, cancellation, rejection and unsupported file", async 
   await button(page, "Закрыть").click();
   await button(page, "Поделиться").click();
   await button(page, "Системное меню (ссылка)").click();
-  await expect(page.locator("body")).toHaveAttribute("data-sent-url", /#v1\./);
+  await expect(page.locator("body")).toHaveAttribute("data-sent-url", /#v2\./);
 });
 
 test("null blob and exceptions can be retried", async ({ page }) => {
@@ -575,10 +575,10 @@ test("gallery keeps the focused thumbnail visible", async ({ page }) => {
     if (!(await page.locator(".strip").isVisible())) await button(page, "Стиль").click();
     if (width >= 760) {
       await expect(page.locator(".moreStyles")).toBeVisible();
-      if (await button(page, "Все 14 стилей").isVisible())
-        await button(page, "Все 14 стилей").click();
+      if (await button(page, "Все 16 стилей").isVisible())
+        await button(page, "Все 16 стилей").click();
     }
-    await expect(page.locator(".strip button:visible")).toHaveCount(14);
+    await expect(page.locator(".strip button:visible")).toHaveCount(16);
     await button(page, "Формат").focus();
     for (const style of templates) {
       await page.keyboard.press("Tab");
@@ -615,7 +615,7 @@ test("swipe during loading, dismiss sheet and cancel reset", async ({ page }) =>
   await expect(save(page)).toBeEnabled();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await button(page, "Стиль").click();
-  await expect(page.locator(".strip button")).toHaveCount(14);
+  await expect(page.locator(".strip button")).toHaveCount(16);
   await page.locator(".inspector").evaluate(async (el) => {
     await Promise.allSettled(el.getAnimations().map((a) => a.finished));
   });
@@ -677,15 +677,15 @@ test("desktop inspector scrolls independently, expands and follows the current s
     }
     await panel.evaluate((el) => el.scrollTo(0, 0));
     await expect(button(page, "Стиль")).toHaveAttribute("aria-pressed", "true");
-    await button(page, "Все 14 стилей").click();
-    await expect(page.locator(".strip button:visible")).toHaveCount(14);
+    await button(page, "Все 16 стилей").click();
+    await expect(page.locator(".strip button:visible")).toHaveCount(16);
     expect(
       await page.locator(".strip").evaluate((el) => el.scrollHeight <= el.clientHeight + 1),
     ).toBe(true);
     await button(page, "Свернуть").click();
   }
   await button(page, "Предыдущий стиль").click();
-  await expect(button(page, templates[13].name)).toBeInViewport({ ratio: 0.99 });
+  await expect(button(page, templates[templates.length - 1].name)).toBeInViewport({ ratio: 0.99 });
   await button(page, "Подпись").click();
   await page.fill("#sender", "Студсовет");
   const top = await page.locator("#panel").evaluate((el) => el.scrollTop);
@@ -694,3 +694,33 @@ test("desktop inspector scrolls independently, expands and follows the current s
   await expect(page.locator("#sender")).toHaveValue("Студсовет");
   expect(await page.locator("#panel").evaluate((el) => el.scrollTop)).toBe(top);
 });
+
+for (const [id, code] of [["cocoa", "e0"], ["diploma", "f0"]]) {
+  test(id + " receives the new preset with both names on mobile", async ({ page, browser }) => {
+    await page.evaluate(() => Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: (text: string) => { document.body.dataset.clip = text; } },
+    }));
+    await button(page, "Предыдущий стиль").click();
+    if (id === "cocoa") await button(page, "Предыдущий стиль").click();
+    await button(page, "Текст").click();
+    await page.locator("select[name=category]").selectOption({ label: "Любовь и отношения" });
+    await button(page, "Подпись").click();
+    await page.fill("#recipient", "Маша и Саша");
+    await page.fill("#sender", "Друзья");
+    await expect(save(page)).toBeEnabled();
+    const pixels = (p: Page) => canvas(p).evaluate((el) => (el as HTMLCanvasElement).toDataURL());
+    const original = await pixels(page);
+    await button(page, "Поделиться").click();
+    await button(page, "Скопировать ссылку").click();
+    const url = (await page.locator("body").getAttribute("data-clip"))!;
+    expect(url).toContain("/c/" + code + "#v2.");
+    const receiver = await browser.newPage({ viewport: { width: 375, height: 812 }, hasTouch: true });
+    try {
+      await receiver.goto(url);
+      await expect(save(receiver)).toBeEnabled();
+      expect(await pixels(receiver) === original).toBe(true);
+    } finally {
+      await receiver.close();
+    }
+  });
+}

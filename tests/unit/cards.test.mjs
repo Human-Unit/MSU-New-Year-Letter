@@ -7,28 +7,32 @@ import { greetings } from "../../lib/cards/greetings.ts";
 import { templates } from "../../lib/cards/templates.ts";
 
 test("catalog", () => {
-  assert.equal(greetings.length, 6);
-  assert.equal(new Set(greetings.flatMap((group) => group.items)).size, 36);
+  assert.equal(greetings.length, 7);
+  assert.equal(new Set(greetings.flatMap((group) => group.items)).size, 42);
   for (const group of greetings) {
     assert.equal(group.items.length, 6);
     for (const item of group.items) assert.ok(count(item) > 0 && count(item) <= 220);
   }
-  assert.equal(new Set(templates.map((t) => t.id)).size, 14);
+  assert.equal(new Set(templates.map((t) => t.id)).size, 16);
   assert.deepEqual(
-    templates.slice(0, 7).map((t) => t.id),
-    ["cobalt", "campus", "winter", "festive", "postcard", "typography", "collage"],
+    templates.map((t) => t.id),
+    [
+      "cobalt", "campus", "winter", "festive", "postcard", "typography", "collage",
+      "polaris", "moon", "bridge", "silver", "airmail", "rhythm", "flight", "cocoa", "diploma",
+    ],
   );
 });
-test("shuffle covers all 35 other greetings without repeating", () => {
-  for (let category = 0; category < 6; category++)
+test("shuffle covers every other greeting without repeating", () => {
+  const alternatives = greetings.flatMap((group) => group.items).length - 1;
+  for (let category = 0; category < greetings.length; category++)
     for (let choice = 0; choice < 6; choice++) {
       const model = { ...initial, category, choice };
       const choices = new Set(
-        Array.from({ length: 35 }, (_, i) =>
-          message({ ...model, ...randomGreeting(model, (i + 0.5) / 35) }),
+        Array.from({ length: alternatives }, (_, i) =>
+          message({ ...model, ...randomGreeting(model, (i + 0.5) / alternatives) }),
         ),
       );
-      assert.equal(choices.size, 35);
+      assert.equal(choices.size, alternatives);
       assert.ok(!choices.has(message(model)));
     }
 });
@@ -69,7 +73,7 @@ test("personal attribution and initial state", () => {
   assert.equal(initial.recipient + initial.sender + initial.draft, "");
   assert.equal(message(initial), greetings[4].items[0]);
 });
-test("links carry the chosen values across devices for 14 × 3 variants", async () => {
+test("links carry the chosen values across devices for 16 × 3 variants", async () => {
   for (const format of ["stories", "post", "square"])
     for (const [style] of templates.entries()) {
       const model = {
@@ -118,6 +122,10 @@ test("compact presets, original V1 compatibility and shortened links", async () 
   const legacy = "#v1." + await seal(design, new TextEncoder().encode(
     JSON.stringify([message(initial), "", "", false])));
   assert.deepEqual(await openLink(design, legacy), initial);
+  assert.equal(compactDesign("d2"), "flight-square");
+  assert.equal(compactDesign("e0"), "cocoa-stories");
+  assert.equal(compactDesign("f1"), "diploma-post");
+  assert.equal(compactDesign("g2"), null);
   assert.equal(compactDesign("z2"), null);
   assert.equal(compactDesign("a3"), null);
 });

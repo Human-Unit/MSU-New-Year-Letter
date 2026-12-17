@@ -58,7 +58,7 @@ try {
     await p.getByRole("button", { name: "Формат", exact: true }).click();
     await p.getByRole("button", { name: format.name, exact: true }).click();
     await p.getByRole("button", { name: "Стиль", exact: true }).click();
-    const more = p.getByRole("button", { name: "Все 14 стилей" });
+    const more = p.getByRole("button", { name: `Все ${templates.length} стилей` });
     if (await more.isVisible()) await more.click();
     for (const [i, t] of templates.entries()) {
       await p.locator(".strip button").nth(i).click();

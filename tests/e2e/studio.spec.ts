@@ -174,3 +174,13 @@ test("mobile pinch changes only viewport zoom", async ({ browser, browserName })
   await ready(p);
   await p.close();
 });
+
+test("winter illustrations are available as studio layers", async ({ page }) => {
+  await page.goto("/studio");
+  await ready(page);
+  for (const name of ["Какао для двоих", "Дед Мороз с дипломом"]) {
+    await btn(page, name).click();
+    await ready(page);
+  }
+  await expect(page.locator(".layerRow")).toHaveCount(2);
+});

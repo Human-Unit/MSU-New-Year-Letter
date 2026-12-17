@@ -44,7 +44,7 @@ test("touch swipes work before artwork, while encoding and across capture transf
     await expect(page.locator(".expand")).toBeVisible();
     await expect(save).toBeDisabled();
     await swipe();
-    await expect(page.locator(".caption")).toContainText("4 / 14");
+    await expect(page.locator(".caption")).toContainText("4 / 16");
   } finally {
     release();
   }
@@ -112,7 +112,7 @@ test("the whole ice card tilts with the finger, reverses and settles without cha
   await page.mouse.move(x, y, { steps: 5 });
   await page.mouse.up();
   await expect.poll(tilt).toBeCloseTo(0, 1);
-  await expect(page.locator(".caption")).toContainText("1 / 14");
+  await expect(page.locator(".caption")).toContainText("1 / 16");
   await expect(page.locator("dialog[open]")).toHaveCount(0);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.mouse.move(x, y);
@@ -120,7 +120,7 @@ test("the whole ice card tilts with the finger, reverses and settles without cha
   await page.mouse.move(x - 100, y, { steps: 5 });
   await expect.poll(tilt).toBe(0);
   await page.mouse.up();
-  await expect(page.locator(".caption")).toContainText("2 / 14");
+  await expect(page.locator(".caption")).toContainText("2 / 16");
 });
 
 test("laptop trackpad and mouse switch styles in the deck and fullscreen", async ({ page }) => {
@@ -131,10 +131,10 @@ test("laptop trackpad and mouse switch styles in the deck and fullscreen", async
   const caption = page.locator(".caption");
   await page.mouse.wheel(2, 90);
   await page.mouse.wheel(12, 0);
-  await expect(caption).toContainText("1 / 14");
+  await expect(caption).toContainText("1 / 16");
   await page.mouse.wheel(70, 0);
   await page.mouse.wheel(65, 0);
-  await expect(caption).toContainText("2 / 14");
+  await expect(caption).toContainText("2 / 16");
   const drag = async (selector: string) => {
     const box = (await page.locator(selector).boundingBox())!;
     const x = box.x + box.width / 2;
@@ -145,15 +145,15 @@ test("laptop trackpad and mouse switch styles in the deck and fullscreen", async
     await page.mouse.up();
   };
   await drag(".poster");
-  await expect(caption).toContainText("3 / 14");
+  await expect(caption).toContainText("3 / 16");
   await expect(page.locator(".full")).toBeHidden();
   await expand.click();
   await drag(".fullCard");
-  await expect(caption).toContainText("4 / 14");
+  await expect(caption).toContainText("4 / 16");
   await expect(page.locator(".full .veil")).toHaveCount(0);
   await page.locator(".fullCard").hover();
   await page.mouse.wheel(-95, 0);
-  await expect(caption).toContainText("3 / 14");
+  await expect(caption).toContainText("3 / 16");
   await expect(page.locator(".full .veil")).toHaveCount(0);
   await expect(page.locator(".full")).toBeVisible();
   expect(
@@ -174,7 +174,7 @@ test("quick navigation leaves only the latest card and its export", async ({ pag
   await expect(save).toBeEnabled();
   const next = page.getByRole("button", { name: "Следующий стиль" });
   await next.evaluate((el: HTMLElement) => { for (let i = 0; i < 4; i++) el.click(); });
-  await expect(page.locator(".caption")).toContainText("5 / 14");
+  await expect(page.locator(".caption")).toContainText("5 / 16");
   await expect(save).toBeEnabled();
   await expect(page.locator(".previewQuality")).toHaveCount(0);
   await expect.poll(() => page.locator(".poster").evaluate(

@@ -44,6 +44,14 @@ export const templates = [
     centered: false,
     color: "#101010",
   },
+  { id: "cocoa", name: "Для двоих", parts: ["paper", "cocoa"], centered: false, color: "#101010" },
+  {
+    id: "diploma",
+    name: "Красный диплом",
+    parts: ["paper", "diploma"],
+    centered: false,
+    color: "#101010",
+  },
 ] as const;
 
 export type Style = (typeof templates)[number];

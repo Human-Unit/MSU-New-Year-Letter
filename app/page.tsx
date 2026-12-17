@@ -461,7 +461,7 @@ export default function Page() {
                       setExpanded(!expanded);
                     }}
                   >
-                    {expanded ? "Свернуть" : "Все 14 стилей"}
+                    {expanded ? "Свернуть" : `Все ${templates.length} стилей`}
                     <Icon name="down" />
                   </button>
                 )}

@@ -1,3 +1,5 @@
+import { loveGreetings } from "./love-v2.ts";
+
 export const greetings = [
   {
     name: "Учёба и достижения",
@@ -65,4 +67,5 @@ export const greetings = [
       "Здоровья, мира и радости тебе и твоим близким!",
     ],
   },
+  { name: "Любовь и отношения", items: [...loveGreetings] },
 ];

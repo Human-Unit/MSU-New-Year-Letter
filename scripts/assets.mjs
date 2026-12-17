@@ -21,6 +21,8 @@ const widths = {
   launch: 890,
   moon: 1080,
   bridge: 1080,
+  cocoa: 1080,
+  diploma: 960,
 };
 const revised = new Set(["campus", "moon", "bridge"]);
 const metadata = {};

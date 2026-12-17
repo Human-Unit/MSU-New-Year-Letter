@@ -1,14 +1,19 @@
 import { formats, initial, message, validate, type Format, type Model } from "./model.ts";
 import { templates } from "./templates.ts";
 import { greetings } from "./greetings.ts";
+import { loveGreetings } from "./love-v2.ts";
 import { greetings as v2Greetings } from "./greetings-v2.ts";
 
+const presetTexts = [...v2Greetings.flatMap((group) => group.items), ...loveGreetings];
+
 // These identifiers are permanent wire-format values, not UI ordering.
-const compactStyles = ["cobalt", "campus", "winter", "festive", "postcard", "typography",
-  "collage", "polaris", "moon", "bridge", "silver", "airmail", "rhythm", "flight"] as const;
+const compactStyles = [
+  "cobalt", "campus", "winter", "festive", "postcard", "typography", "collage",
+  "polaris", "moon", "bridge", "silver", "airmail", "rhythm", "flight", "cocoa", "diploma",
+] as const;
 const compactFormats = ["stories", "post", "square"] as const;
 export function compactDesign(code: string) {
-  if (!/^[0-9a-d][0-2]$/.test(code)) return null;
+  if (!/^[0-9a-f][0-2]$/.test(code)) return null;
   return compactStyles[parseInt(code[0], 36)] + "-" + compactFormats[Number(code[1])];
 }
 export function compactCode(m: Model) {
@@ -48,7 +53,7 @@ const aad = (design: string) => encoder.encode("fmgu-2027/1/" + design);
 export async function createLink(m: Model, origin: string) {
   if (validate(m)) throw Error("invalid");
   const design = designOf(m);
-  const preset = v2Greetings.flatMap((group) => group.items).indexOf(message(m));
+  const preset = presetTexts.indexOf(message(m));
   const fields: (string | number)[] = [!m.custom && preset >= 0 ? preset : message(m), m.recipient, m.sender];
   while (fields.length > 1 && fields.at(-1) === "") fields.pop();
   const snapshot = encoder.encode(JSON.stringify(fields));
@@ -161,7 +166,7 @@ async function openCompact(design: string, token: string) {
   if (!Array.isArray(fields) || fields.length < 1 || fields.length > 3) throw Error("fields");
   const [value, recipient = "", sender = ""] = fields;
   const preset = typeof value === "number" && Number.isInteger(value) && value >= 0;
-  const text = preset ? v2Greetings.flatMap((group) => group.items)[value] : value;
+  const text = preset ? presetTexts[value] : value;
   if (typeof text !== "string") throw Error("fields");
   return [text, recipient, sender, !preset];
 }
