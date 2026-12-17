@@ -129,3 +129,17 @@ test("compact presets, original V1 compatibility and shortened links", async () 
   assert.equal(compactDesign("z2"), null);
   assert.equal(compactDesign("a3"), null);
 });
+
+test("optional council credit is preserved across all 48 card variants", async () => {
+  assert.ok(credit(initial));
+  for (const format of ["stories", "post", "square"])
+    for (const [style] of templates.entries()) {
+      const model = { ...initial, format, style, showCredit: false };
+      assert.equal(credit(model), "");
+      const url = new URL(await createLink(model, "https://example.org"));
+      assert.deepEqual(await openLink(designOf(model), url.hash), model);
+      const custom = { ...model, custom: true, draft: "С Новым годом!", sender: "Друг" };
+      const personalized = new URL(await createLink(custom, "https://example.org"));
+      assert.deepEqual(await openLink(designOf(custom), personalized.hash), custom);
+    }
+});

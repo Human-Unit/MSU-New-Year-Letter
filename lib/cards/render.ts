@@ -24,11 +24,12 @@ export function renderCard(canvas: HTMLCanvasElement, model: Model, assets: Asse
     s.trim() ? fit(c, s.trim(), family, 700, 876, feed ? 82 : 96, feed ? 34 : 40, feed ? 28 : 32) : null;
   const recipient = name(model.recipient),
     sender = name(model.sender);
-  const author = fit(c, credit(model), family, 500, 876, 48, feed ? 30 : 36, feed ? 28 : 32);
+  const attribution = credit(model);
+  const author = attribution ? fit(c, attribution, family, 500, 876, 48, feed ? 30 : 36, feed ? 28 : 32) : null;
   const extra =
     (recipient ? recipient.height + spacing : 0) +
     (sender ? sender.height + spacing : 0) +
-    author.height;
+    (author?.height ?? 0);
   const body = fit(
     c,
     message(model),
@@ -39,7 +40,7 @@ export function renderCard(canvas: HTMLCanvasElement, model: Model, assets: Asse
     feed ? 54 : 64,
     feed ? 30 : 36,
   );
-  const gap = Math.min(feed ? 36 : 54, height - extra - body.height);
+  const gap = sender || author ? Math.min(feed ? 36 : 54, height - extra - body.height) : 0;
   const total = extra + body.height + gap;
   c.save();
   let y = compose(c, style, assets, art, h, total);
@@ -63,5 +64,5 @@ export function renderCard(canvas: HTMLCanvasElement, model: Model, assets: Asse
     draw(sender);
     y += spacing;
   }
-  draw(author);
+  if (author) draw(author);
 }

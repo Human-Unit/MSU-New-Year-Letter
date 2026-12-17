@@ -724,3 +724,20 @@ for (const [id, code] of [["cocoa", "e0"], ["diploma", "f0"]]) {
     }
   });
 }
+
+test("council credit switch keeps personal signature and export", async ({ page }) => {
+  await button(page, "Подпись").click();
+  await page.fill("#sender", "Друг");
+  const toggle = page.getByRole("switch", { name: "Подпись Студсовета" });
+  await expect(toggle).toHaveAttribute("aria-checked", "true");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-checked", "false");
+  await expect(page.locator("#description")).not.toContainText("Создано в конструкторе");
+  await expect(page.locator("#description")).toContainText("Друг");
+  await expect(save(page)).toBeEnabled();
+  await button(page, "Следующий стиль").click();
+  await expect(toggle).toHaveAttribute("aria-checked", "false");
+  await expect(save(page)).toBeEnabled();
+  await toggle.click();
+  await expect(page.locator("#description")).toContainText("Создано в конструкторе");
+});

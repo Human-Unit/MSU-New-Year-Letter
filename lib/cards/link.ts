@@ -55,7 +55,9 @@ export async function createLink(m: Model, origin: string) {
   const design = designOf(m);
   const preset = presetTexts.indexOf(message(m));
   const fields: (string | number)[] = [!m.custom && preset >= 0 ? preset : message(m), m.recipient, m.sender];
-  while (fields.length > 1 && fields.at(-1) === "") fields.pop();
+  // Optional fourth field preserves the existing V2 layout for default cards.
+  if (m.showCredit === false) fields.push(0);
+  else while (fields.length > 1 && fields.at(-1) === "") fields.pop();
   const snapshot = encoder.encode(JSON.stringify(fields));
   return new URL("/c/" + compactCode(m) + "#v2." + (await sealCompact(design, snapshot)), origin).href;
 }
@@ -82,17 +84,18 @@ export async function openLink(design: string, hash: string): Promise<Model> {
   const fields = hash.startsWith("#v1.") ? await unseal(design, hash.slice(4))
     : hash.startsWith("#v2.") ? await openCompact(design, hash.slice(4))
     : null;
-  if (!Array.isArray(fields) || fields.length !== 4) throw Error("fields");
-  const [text, recipient, sender, custom] = fields;
+  if (!Array.isArray(fields) || (fields.length !== 4 && fields.length !== 5)) throw Error("fields");
+  const [text, recipient, sender, custom, showCredit = true] = fields;
   if (
     typeof text !== "string" ||
     typeof recipient !== "string" ||
     typeof sender !== "string" ||
     typeof custom !== "boolean" ||
+    typeof showCredit !== "boolean" ||
     /[\r\n]/.test(recipient + sender)
   )
     throw Error("fields");
-  const model: Model = { ...initial, ...settings, recipient, sender, custom: true, draft: text };
+  const model: Model = { ...initial, ...settings, recipient, sender, showCredit, custom: true, draft: text };
   // A forged link must never attribute arbitrary text to the council.
   if (!custom) {
     const category = greetings.findIndex((g) => g.items.includes(text));
@@ -163,12 +166,13 @@ async function openCompact(design: string, token: string) {
   } else if (payload[0] !== 0) throw Error("version");
   if (body.length > 8192) throw Error("size");
   const fields: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(body));
-  if (!Array.isArray(fields) || fields.length < 1 || fields.length > 3) throw Error("fields");
-  const [value, recipient = "", sender = ""] = fields;
+  if (!Array.isArray(fields) || fields.length < 1 || fields.length > 4) throw Error("fields");
+  const [value, recipient = "", sender = "", hidden] = fields;
+  if (fields.length === 4 && hidden !== 0) throw Error("fields");
   const preset = typeof value === "number" && Number.isInteger(value) && value >= 0;
   const text = preset ? presetTexts[value] : value;
   if (typeof text !== "string") throw Error("fields");
-  return [text, recipient, sender, !preset];
+  return [text, recipient, sender, !preset, hidden !== 0];
 }
 
 export async function unseal(design: string, token: string) {

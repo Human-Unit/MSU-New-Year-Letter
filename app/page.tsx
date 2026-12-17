@@ -589,6 +589,15 @@ export default function Page() {
                     );
                   })}
                 </div>
+                <button type="button" className="creditToggle" role="switch"
+                  aria-checked={model.showCredit} aria-label="Подпись Студсовета"
+                  onClick={() => patch({ showCredit: !model.showCredit })}>
+                  <span className="creditCopy">
+                    <strong>Подпись Студсовета</strong>
+                    <small>Показывать на открытке</small>
+                  </span>
+                  <span className="creditTrack" aria-hidden="true"><i /></span>
+                </button>
               </section>
             )}
             {(desktop || tool === 3) && (

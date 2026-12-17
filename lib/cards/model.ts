@@ -16,6 +16,7 @@ export const initial = {
   draft: "",
   recipient: "",
   sender: "",
+  showCredit: true,
 };
 export type Model = typeof initial;
 
@@ -32,6 +33,7 @@ export function message(m: Model) {
 }
 
 export function credit(m: Model) {
+  if (m.showCredit === false) return "";
   return m.custom || m.sender.trim()
     ? "Создано в конструкторе Студсовета ФМГУ"
     : "С заботой, ваш Студенческий совет";
