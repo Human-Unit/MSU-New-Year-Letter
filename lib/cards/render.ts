@@ -20,10 +20,17 @@ export function renderCard(canvas: HTMLCanvasElement, model: Model, assets: Asse
   c.imageSmoothingQuality = "high";
   const height = feed ? 536 : 700;
   const spacing = feed ? 10 : 16;
-  const name = (s: string) =>
-    s.trim() ? fit(c, s.trim(), family, 700, 876, feed ? 82 : 96, feed ? 34 : 40, feed ? 28 : 32) : null;
-  const recipient = name(model.recipient),
-    sender = name(model.sender);
+  // Give the addressee editorial hierarchy without stealing height from the wish.
+  const dark = style.color === "#fff";
+  const warm = style.id === "cocoa" || style.id === "festive" || style.id === "postcard";
+  const redAccent = warm || style.id === "diploma";
+  const accent = dark ? "#fff" : redAccent ? "#C11316" : "#132FC1";
+  const recipient = model.recipient.trim()
+    ? fit(c, model.recipient.trim(), family, 700, 876, feed ? 82 : 96, feed ? 56 : 68, feed ? 28 : 32)
+    : null;
+  const sender = model.sender.trim()
+    ? fit(c, model.sender.trim(), family, 600, 876, feed ? 82 : 96, feed ? 34 : 40, feed ? 28 : 32)
+    : null;
   const attribution = credit(model);
   const author = attribution ? fit(c, attribution, family, 500, 876, 48, feed ? 30 : 36, feed ? 28 : 32) : null;
   const extra =
@@ -34,7 +41,7 @@ export function renderCard(canvas: HTMLCanvasElement, model: Model, assets: Asse
     c,
     message(model),
     family,
-    600,
+    warm ? 500 : 600,
     876,
     height - extra - spacing,
     feed ? 54 : 64,
@@ -46,8 +53,8 @@ export function renderCard(canvas: HTMLCanvasElement, model: Model, assets: Asse
   let y = compose(c, style, assets, art, h, total);
   c.restore();
   c.textAlign = style.centered ? "center" : "left";
-  c.fillStyle = style.color;
-  const draw = (block: typeof body) => {
+  const draw = (block: typeof body, color: string = style.color) => {
+    c.fillStyle = color;
     c.font = block.font;
     for (const line of block.lines) {
       c.fillText(line, c.textAlign === "center" ? 540 : 100, y + block.baseline);
@@ -55,13 +62,13 @@ export function renderCard(canvas: HTMLCanvasElement, model: Model, assets: Asse
     }
   };
   if (recipient) {
-    draw(recipient);
+    draw(recipient, accent);
     y += spacing;
   }
   draw(body);
   y += gap;
   if (sender) {
-    draw(sender);
+    draw(sender, accent);
     y += spacing;
   }
   if (author) draw(author);

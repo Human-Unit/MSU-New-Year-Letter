@@ -12,7 +12,7 @@ import {
 import Link from "next/link";
 import { preload } from "react-dom";
 import { useAssets } from "./useAssets";
-import { initial, formats, type Format, randomGreeting, type Model } from "../lib/cards/model";
+import { initial, formats, type Format, randomGreeting, selectStyle, type Model } from "../lib/cards/model";
 import { greetings } from "../lib/cards/greetings";
 import { count } from "../lib/cards/text-layout";
 import { CardPreview, Styles, type Result } from "./CardPreview";
@@ -40,8 +40,11 @@ function watchLayout(listener: () => void) {
 const isDesktop = () => matchMedia(desktopQuery).matches;
 
 let modeDraft: Model | undefined;
+let modeDraftFollowsTheme = true;
 export default function Page() {
   const [model, setModel] = useState(() => modeDraft ?? initial);
+  // Never replace a deliberate preset selection or manually written message.
+  const followTheme = useRef(modeDraftFollowsTheme);
   // Begin critical requests before hydration on the main editor route.
   preload("/fonts/nt-somic.woff2", { as: "font", type: "font/woff2", crossOrigin: "anonymous" });
   for (const part of templates[model.style].parts)
@@ -52,12 +55,19 @@ export default function Page() {
   const [result, report] = useState<Result>();
   const current = result?.model === model ? result : undefined;
   const patch = useCallback(
-    (change: Partial<Model>) => setModel((prev) =>
-      (Object.keys(change) as (keyof Model)[]).every((key) => prev[key] === change[key])
-        ? prev : { ...prev, ...change }),
+    (change: Partial<Model>) => {
+      if ("category" in change || "choice" in change || change.custom === true || "draft" in change)
+        followTheme.current = false;
+      setModel((prev) =>
+        (Object.keys(change) as (keyof Model)[]).every((key) => prev[key] === change[key])
+          ? prev : { ...prev, ...change });
+    },
     [],
   );
-  const choose = useCallback((style: number) => patch({ style }), [patch]);
+  const choose = useCallback((style: number) => {
+    const follow = followTheme.current;
+    setModel((prev) => selectStyle(prev, style, follow));
+  }, []);
   const items = greetings[model.category].items;
   const move = (by: number) => patch({ choice: (model.choice + items.length + by) % items.length });
   const error = failed
@@ -91,7 +101,8 @@ export default function Page() {
   const step = (by: number) => {
     const next = (model.style + templates.length + by) % templates.length;
     if (desktop && tool === 0 && next >= 6) setExpanded(true);
-    setModel((prev) => ({ ...prev, style: (prev.style + templates.length + by) % templates.length }));
+    const follow = followTheme.current;
+    setModel((prev) => selectStyle(prev, (prev.style + templates.length + by) % templates.length, follow));
   };
 
   const wheelStep = useEffectEvent(step);
@@ -645,6 +656,7 @@ export default function Page() {
         href="/studio"
         onNavigate={() => {
           modeDraft = model;
+          modeDraftFollowsTheme = followTheme.current;
         }}
       >
         ＋ Создать свою
@@ -656,6 +668,7 @@ export default function Page() {
           <button>Отмена</button>
           <button
             onClick={() => {
+              followTheme.current = true;
               setModel({ ...initial });
               setTool(0);
               setExpanded(false);

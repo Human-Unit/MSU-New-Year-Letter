@@ -1,6 +1,6 @@
 import { memo, useLayoutEffect, useEffect, useRef, useState } from "react";
 import { type Assets, type Artwork, loadArt, cachedArt } from "../lib/cards/assets";
-import { credit, formats, initial, message, type Model } from "../lib/cards/model";
+import { credit, formats, initial, message, suggestedGreeting, type Model } from "../lib/cards/model";
 import { renderCard } from "../lib/cards/render";
 import { templates } from "../lib/cards/templates";
 import { createFile } from "../lib/cards/export";
@@ -49,7 +49,7 @@ export const Styles = memo(function Styles({
       if (active && queue.length) frame = requestAnimationFrame(flush);
     }
     const paint = (canvas: HTMLCanvasElement, style: number) => {
-      const model = { ...initial, style, format };
+      const model = { ...initial, style, format, ...suggestedGreeting(style) };
       loadArt(style, true, "low")
         .catch(() => loadArt(style, false, "low"))
         .then((art) => {
@@ -154,7 +154,7 @@ function StackLayer({
     (cachedArt(style, true) ? Promise.resolve(cachedArt(style, true)!) : loadArt(style, true, "low"))
       .then((parts) => {
         if (active && ref.current)
-          renderCard(ref.current, { ...initial, style, format }, assets, parts);
+          renderCard(ref.current, { ...initial, style, format, ...suggestedGreeting(style) }, assets, parts);
       })
       .catch(() => {}); // A missing decorative thumbnail leaves a blank sheet.
     return () => {
