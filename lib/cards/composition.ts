@@ -106,7 +106,8 @@ export function compose(c: Pen, style: Style, assets: Assets, art: Artwork, h: n
       const end = h - (story ? 204 : square ? 101 : 133);
       const edge = end - Math.max(total + (story ? 64 : 40), story ? 390 : square ? 270 : 315);
       const span = edge - top;
-      const stacked = story && span > 856;
+      // Portrait cards retain their editorial stack even with a full message and both names.
+      const stacked = story;
       const size = Math.min(stacked ? 144 : 98, span / (stacked ? 6.8 : 4.45));
       const titleY = stacked ? top : top + (span - size * 3.76) / 2;
       const width = stacked ? 765 : 450;
