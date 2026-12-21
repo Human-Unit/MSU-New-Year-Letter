@@ -148,6 +148,7 @@ function ShareMenu({
   const [shortEnabled, setShortEnabled] = useState(false);
   const [shortResult, setShortResult] = useState<{ url: string; expiresAt: string }>();
   const [shortBusy, setShortBusy] = useState(false);
+  const shortPending = useRef(false);
   const parts = !studio && url ? splitShortCard(url, location.origin) : undefined;
   useEffect(() => {
     if (studio) return;
@@ -160,7 +161,8 @@ function ShareMenu({
   }, [studio]);
 
   async function createTemporaryLink() {
-    if (!parts || shortBusy || shortResult) return;
+    if (!parts || shortPending.current || shortResult) return;
+    shortPending.current = true;
     setShortBusy(true);
     setInfo("");
     try {
@@ -169,19 +171,19 @@ function ShareMenu({
         body: JSON.stringify(parts.remote), signal: AbortSignal.timeout(6500),
       });
       if (response.status === 429) {
-        setInfo("Все 1000 временных ссылок заняты. Обычную ссылку можно скопировать ниже.");
+        setInfo("Достигнут лимит временных ссылок. Попробуйте позже или скопируйте обычную ссылку.");
         return;
       }
       if (!response.ok) throw Error();
       const data = await response.json();
-      if (!shortId.test(data.id) || typeof data.expiresAt !== "string"
+      if (typeof data.id !== "string" || !shortId.test(data.id) || typeof data.expiresAt !== "string"
           || !Number.isFinite(Date.parse(data.expiresAt))) throw Error();
       const next = new URL("/s/" + data.id, location.origin);
       next.hash = parts.prefix;
       setShortResult({ url: next.href, expiresAt: data.expiresAt });
     } catch {
       setInfo("Временная ссылка недоступна. Обычную ссылку можно скопировать ниже.");
-    } finally { setShortBusy(false); }
+    } finally { shortPending.current = false; setShortBusy(false); }
   }
   const sendFile = canShare(file);
   const sendUrl = !!url && typeof navigator.share === "function" && !sendFile;
