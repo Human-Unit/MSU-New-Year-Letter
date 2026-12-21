@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { canShare } from "../lib/cards/export";
-import { createLink, socialLinks } from "../lib/cards/link";
+import { createShareLink, socialLinks } from "../lib/cards/link";
 import { message, type Model } from "../lib/cards/model";
 import { Icon } from "./icons";
 
@@ -85,11 +85,8 @@ export function Actions({
               if (snapshot?.file !== file)
                 setSnapshot({
                   file,
-                  url: original
-                    ? Promise.resolve(original)
-                    : (studioLink ? studioLink() : createLink(model, location.origin)).catch(
-                        () => "",
-                      ),
+                  url: (studioLink ? studioLink() : createShareLink(model, location.origin, original))
+                    .catch(() => original ?? ""),
                 });
               setOpen(true);
             }}
