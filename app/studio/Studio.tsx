@@ -143,9 +143,12 @@ function Editor({ start, view, warning }: { start: Draft; view: boolean; warning
     const o = make(current.doc, k, values);
     if (k === "text") {
       const count = current.doc.items.filter((i) => i.k === "text").length;
+      // A first left-aligned letter needs room to grow upwards and downwards
+      // when the author adds paragraphs. Keep title and preset placements.
+      const firstY = o.align === "left" ? 0.5 : 0.18;
       o.y =
         height(current.doc) *
-        (o.size === 50 ? 0.82 : count === 0 ? 0.18 : count === 1 ? 0.78 : 0.5);
+        (o.size === 50 ? 0.82 : count === 0 ? firstY : count === 1 ? 0.78 : 0.5);
     }
     commit(
       { ...current.doc, items: [...current.doc.items, o] },
