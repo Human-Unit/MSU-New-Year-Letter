@@ -189,7 +189,9 @@ export const CardPreview = memo(function CardPreview({
   report,
   invalid,
   stack,
+  children,
 }: {
+  children?: React.ReactNode;
   model: Model;
   art?: Artwork;
   previewArt?: Artwork;
@@ -343,6 +345,7 @@ export const CardPreview = memo(function CardPreview({
           );
         })}
       <div className="poster">
+        {children}
         <canvas
           width="1080"
           height={formats[model.format].height}

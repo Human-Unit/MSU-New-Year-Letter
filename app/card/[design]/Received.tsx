@@ -16,6 +16,29 @@ import { RecipientScene } from "./RecipientScene";
 import "./recipient.css";
 import { useAssets } from "../../useAssets";
 
+const title = "Тебе открытка!";
+
+function GreetingTitle() {
+  return (
+    <h1 className="greetingTitle" aria-label={title}>
+      <span aria-hidden="true">
+        {Array.from(title, (letter, index) =>
+          <span key={index} style={{ animationDelay: index * 34 + "ms" }}>{letter}</span>
+        )}
+      </span>
+      <svg aria-hidden="true" viewBox="0 0 300 44" preserveAspectRatio="none">
+        <path className="titleArc" pathLength="1" d="M14 41 Q120 46 278 32" />
+        <path className="titleArc titleGlint" pathLength="1" d="M14 41 Q120 46 278 32" />
+        <g className="titleStar">
+          <path fill="#ffcf78" d="M281 17 Q282 30 294 31 Q282 32 281 44 Q280 32 268 31 Q280 30 281 17" />
+          <path fill="white" d="M281 24 L283 29 288 31 283 33 281 38 279 33 274 31 279 29Z" />
+          <path fill="#fff8d4" d="M292 8 L293 12 297 13 293 14 292 18 291 14 287 13 291 12Z" />
+        </g>
+      </svg>
+    </h1>
+  );
+}
+
 export function Received({ design, short }: { design: string; short?: string }) {
   const [failure, setFailure] = useState(0);
   const [card, setCard] = useState<{ model: Model; url: string } | null>();
@@ -78,17 +101,17 @@ export function Received({ design, short }: { design: string; short?: string }) 
       : current?.error;
   const playing = rolling && effects && !error;
   return (
-    <main className="received" data-still={!effects || undefined}>
+    <main className="received" data-rolling={playing || undefined} data-roulette={!!card?.model.roulette || undefined} data-still={!effects || undefined}>
       <RecipientScene effects={effects} />
       {card && !playing && <Fireworks design={templates[card.model.style].id} key={card.url + replay} enabled={effects} />}
       <header>
         <div className="brand">
           <span className="logo" aria-hidden="true" />
-          <h1>Тебе открытка!</h1>
+          <GreetingTitle key={replay} />
         </div>
         <div className="season">
           <span className="council">Студенческий совет ФМГУ</span>
-          {effects && card && <button className="recipientEffects replay" disabled={playing} aria-label={card.model.roulette ? "Повторить рулетку" : "Повторить фейерверк"} onClick={() => {
+          {effects && card && <button disabled={playing} className="recipientEffects replay" aria-label={card.model.roulette ? "Повторить рулетку" : "Повторить фейерверк"} onClick={() => {
             if (card.model.roulette && !matchMedia("(prefers-reduced-motion: reduce)").matches) spin(true);
             repeat(n => n + 1);
           }}>↻</button>}
@@ -98,9 +121,7 @@ export function Received({ design, short }: { design: string; short?: string }) 
           </button>
         </div>
       </header>
-      {card && playing ? (
-        <Reel model={card.model} assets={assets} finish={finish} />
-      ) : card ? (
+      {card ? (
         <>
           <CardPreview
             key={card.url}
@@ -110,7 +131,12 @@ export function Received({ design, short }: { design: string; short?: string }) 
             assets={assets}
             report={report}
             invalid={current?.retry ? undefined : error}
-          />
+          >
+            {playing && <Reel model={card.model} assets={assets} finish={finish} />}
+          </CardPreview>
+          {playing && <button className="skipReel" onClick={finish}>
+            Показать итог сразу <Icon name="right" />
+          </button>}
           <Actions
             model={card.model}
             original={card.url}
