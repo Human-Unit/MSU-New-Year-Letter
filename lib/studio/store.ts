@@ -1,5 +1,5 @@
 import { type Doc, art, valid, blank, uid } from "./model";
-import { loadAssets } from "../cards/assets";
+import { loadFont } from "../cards/assets";
 
 type Photo = { type: string; data: ArrayBuffer };
 export type Draft = { doc: Doc; photos: Record<string, Photo> };
@@ -82,13 +82,10 @@ export async function photo(file: File) {
   );
   return { key: uid(), image: { type: blob.type, data: await blob.arrayBuffer() } };
 }
-let fonts: ReturnType<typeof loadAssets> | undefined;
 const images = new Map<string, Promise<HTMLImageElement>>();
 export async function resources({ doc, photos }: Draft) {
-  fonts ??= loadAssets().catch((e) => {
-    fonts = undefined;
-    throw e;
-  });
+  // The freeform canvas uses the font, not the template-only brand emblems.
+  const fonts = loadFont();
   const keys = new Set(doc.items.filter((o) => o.photo).map((o) => o.photo!));
   for (const key of images.keys())
     if (key.startsWith("user:") && !keys.has(key.slice(5))) images.delete(key);
@@ -97,33 +94,33 @@ export async function resources({ doc, photos }: Draft) {
   const entries = [...new Set(needed)].filter(
     (k) => Object.hasOwn(art, k) || k.startsWith("user:"),
   );
-  await fonts;
-  return Object.fromEntries(
-    await Promise.all(
-      entries.map(async (k) => {
-        if (!images.has(k))
-          images.set(
-            k,
-            (async () => {
-              const local = k.startsWith("user:");
-              const img = new Image();
-              const image = photos[k.slice(5)];
-              img.src = local
-                ? URL.createObjectURL(new Blob([image.data], { type: image.type }))
-                : "/assets/" + k + ".webp";
-              try {
-                await img.decode();
-                return img;
-              } finally {
-                if (local) URL.revokeObjectURL(img.src);
-              }
-            })().catch((e) => {
-              images.delete(k);
-              throw e;
-            }),
-          );
-        return [k, await images.get(k)!] as const;
-      }),
-    ),
+  // Independent image decodes can overlap font loading on a cold studio open.
+  const pictures = Promise.all(
+    entries.map(async (k) => {
+      if (!images.has(k))
+        images.set(
+          k,
+          (async () => {
+            const local = k.startsWith("user:");
+            const img = new Image();
+            const image = photos[k.slice(5)];
+            img.src = local
+              ? URL.createObjectURL(new Blob([image.data], { type: image.type }))
+              : "/assets/" + k + ".webp";
+            try {
+              await img.decode();
+              return img;
+            } finally {
+              if (local) URL.revokeObjectURL(img.src);
+            }
+          })().catch((e) => {
+            images.delete(k);
+            throw e;
+          }),
+        );
+      return [k, await images.get(k)!] as const;
+    }),
   );
+  const [, decoded] = await Promise.all([fonts, pictures]);
+  return Object.fromEntries(decoded);
 }

@@ -27,23 +27,33 @@ function image(src: string, priority: Priority = "auto") {
   return promise;
 }
 
+let font: Promise<string> | undefined;
+export function loadFont(): Promise<string> {
+  if (!font) font = (async () => {
+    const face = await new FontFace("NT Somic", "url(/fonts/nt-somic.woff2)", { weight: "400 700" }).load();
+    document.fonts.add(face);
+    try {
+      const loaded = await Promise.all(
+        [400, 500, 600, 700].map((weight) =>
+          document.fonts.load(`${weight} 48px "NT Somic"`, "С Новым годом! 2027"),
+        ),
+      );
+      if (loaded.some((faces) => !faces.includes(face))) throw new Error("NT Somic");
+      return '"NT Somic", sans-serif';
+    } catch (error) {
+      document.fonts.delete(face);
+      throw error;
+    }
+  })().catch((error) => { font = undefined; throw error; });
+  return font;
+}
+
 let brand: Promise<Assets> | undefined;
 export function loadAssets(): Promise<Assets> {
-  if (!brand) brand = (async () => {
-    const [face, blue, light] = await Promise.all([
-      new FontFace("NT Somic", "url(/fonts/nt-somic.woff2)", { weight: "400 700" }).load(),
-      image("/brand/emblem-blue.png", "high"),
-      image("/brand/emblem-light.png", "high"),
-    ]);
-    document.fonts.add(face);
-    const loaded = await Promise.all(
-      [400, 500, 600, 700].map((weight) =>
-        document.fonts.load(`${weight} 48px "NT Somic"`, "С Новым годом! 2027"),
-      ),
-    );
-    if (loaded.some((faces) => !faces.includes(face))) throw new Error("NT Somic");
-    return { family: '"NT Somic", sans-serif', blue, light };
-  })().catch((error) => { brand = undefined; throw error; });
+  if (!brand) brand = Promise.all([
+    loadFont(), image("/brand/emblem-blue.webp", "high"), image("/brand/emblem-light.webp", "high"),
+  ]).then(([family, blue, light]) => ({ family, blue, light }))
+    .catch((error) => { brand = undefined; throw error; });
   return brand;
 }
 

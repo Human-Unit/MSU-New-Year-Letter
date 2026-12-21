@@ -41,7 +41,7 @@
   content: "";
   position: absolute;
   inset: 43% 39% 34% 46%;
-  background: url(/brand/emblem-light.png) center/contain no-repeat;
+  background: url(/brand/emblem-light.webp) center/contain no-repeat;
   transform: rotate(11deg);
   opacity: 0.94;
 }
@@ -969,5 +969,37 @@
 @media (prefers-reduced-motion: reduce) {
   .studio :is(.actions button, .turn, .tools button, .createOwn):active {
     scale: 1;
+  }
+}
+
+/* Keep the template gallery usable on notched phones and compact tablets. */
+.studio header {
+  padding-left: max(var(--pad), env(safe-area-inset-left));
+  padding-right: max(var(--pad), env(safe-area-inset-right));
+}
+@media (min-width: 760px) and (max-width: 1023px) {
+  .studio .workspace {
+    grid-template-columns: minmax(0, 1fr) clamp(296px, 38vw, 352px);
+    column-gap: 12px;
+  }
+  .studio .inspector .strip button {
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+}
+@media (pointer: coarse) {
+  .studio :is(.field input, textarea) {
+    font-size: max(16px, 1em);
+  }
+  .studio .createOwn {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .studio[data-typing] .createOwn { display: none; }
+}
+@media (max-width: 759px) and (orientation: landscape) {
+  .studio .createOwn {
+    right: calc(max(var(--pad), env(safe-area-inset-right)) + 48px);
   }
 }

@@ -27,7 +27,7 @@ body:has(.studio) {
   font-size: clamp(16px, 4.8vw, 26px);
 }
 .studio .logo {
-  background-image: url(/brand/emblem-light.png);
+  background-image: url(/brand/emblem-light.webp);
   width: 27px;
   height: 36px;
 }

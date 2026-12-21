@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { loadAssets, loadArt, cachedArt, type Artwork, type Assets } from "../lib/cards/assets";
 import { templates } from "../lib/cards/templates";
 
@@ -15,6 +15,7 @@ export function useAssets(style?: number, warm = false) {
   }, [attempt]);
 
   const [artAttempt, retryArt] = useState(0);
+  const fetchedInitialFull = useRef(false);
   const [layer, setLayer] = useState<{ style: number; attempt: number; art?: Artwork }>();
   const [preview, setPreview] = useState<{ style: number; art: Artwork }>();
   useEffect(() => {
@@ -25,6 +26,7 @@ export function useAssets(style?: number, warm = false) {
     const fetchFull = () => {
       if (!active || started) return;
       started = true;
+      fetchedInitialFull.current = true;
       clearTimeout(timer);
       loadArt(style, false, "high")
         .then((art) => { if (active) setLayer({ style, attempt: artAttempt, art }); })
@@ -36,7 +38,13 @@ export function useAssets(style?: number, warm = false) {
       // never delays the full request by more than 150 ms.
       timer = window.setTimeout(fetchFull, 150);
       loadArt(style, true, "high")
-        .then((art) => { if (active) setPreview({ style, art }); })
+        .then((art) => {
+          if (!active) return;
+          setPreview({ style, art });
+          // On first open, don't wait out the timer once the thumbnail is ready.
+          // Keep the debounce for subsequent swipes through uncached designs.
+          if (!fetchedInitialFull.current) fetchFull();
+        })
         .catch(() => {});
       // Avoid heavy requests for intermediate styles in a rapid swipe.
     }
@@ -54,26 +62,20 @@ export function useAssets(style?: number, warm = false) {
     const connection = (navigator as Navigator & {
       connection?: { saveData?: boolean; effectiveType?: string };
     }).connection;
-    if (connection?.saveData || /(^|-)2g$/.test(connection?.effectiveType ?? "")) return;
+    if (document.hidden || connection?.saveData || /(^|-)2g$/.test(connection?.effectiveType ?? "")) return;
+    // Warm only the neighbouring thumbnails. The style picker loads visible
+    // thumbnails on demand; full-resolution layers belong to the chosen card.
     const n = templates.length;
-    const order = [...new Set(Array.from({ length: n - 1 }, (_, i) => i + 1)
-      .flatMap((d) => [(style + d) % n, (style - d + n) % n]))];
-    // After the active full card, warm all lightweight styles and just the
-    // two adjacent full styles, one request group at a time.
-    const jobs = [
-      ...order.slice(0, 2).map((index) => ({ index, small: true })),
-      ...order.slice(0, 2).map((index) => ({ index, small: false })),
-      ...order.slice(2).map((index) => ({ index, small: true })),
-    ];
+    const jobs = [(style + 1) % n, (style - 1 + n) % n];
     let active = true;
     let timer: number;
     let cursor = 0;
     async function next() {
-      if (!active) return;
-      while (cursor < jobs.length && cachedArt(jobs[cursor].index, jobs[cursor].small)) cursor++;
+      if (!active || document.hidden) return;
+      while (cursor < jobs.length && cachedArt(jobs[cursor], true)) cursor++;
       if (cursor >= jobs.length) return;
       const job = jobs[cursor++];
-      try { await loadArt(job.index, job.small, "low"); } catch {}
+      try { await loadArt(job, true, "low"); } catch {}
       if (active) timer = window.setTimeout(next, 45);
     }
     timer = window.setTimeout(next, 400);

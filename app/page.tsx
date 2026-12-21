@@ -46,8 +46,8 @@ export default function Page() {
   preload("/fonts/nt-somic.woff2", { as: "font", type: "font/woff2", crossOrigin: "anonymous" });
   for (const part of templates[model.style].parts)
     preload("/assets/small/" + part + ".webp", { as: "image", fetchPriority: "high" });
-  preload("/brand/emblem-blue.png", { as: "image", fetchPriority: "high" });
-  preload("/brand/emblem-light.png", { as: "image", fetchPriority: "high" });
+  preload("/brand/emblem-blue.webp", { as: "image", fetchPriority: "high" });
+  preload("/brand/emblem-light.webp", { as: "image", fetchPriority: "high" });
   const { assets, failed, reload, art, previewArt, artFailed, retryArt } = useAssets(model.style, true);
   const [result, report] = useState<Result>();
   const current = result?.model === model ? result : undefined;
@@ -290,6 +290,15 @@ export default function Page() {
           <div
             className="deck"
             ref={deck}
+            role="group"
+            aria-label="Выбор открытки"
+            onKeyDown={(e) => {
+              if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey ||
+                  (e.target as Element).closest("dialog") ||
+                  (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+              e.preventDefault();
+              step(e.key === "ArrowRight" ? 1 : -1);
+            }}
             onPointerDown={(e) => {
               const target = e.target as Element;
               if (
@@ -306,9 +315,13 @@ export default function Page() {
             }}
             onPointerMove={(e) => {
               if (!start.current || !e.isPrimary) return;
+              if (e.pointerType === "mouse" && !(e.buttons & 1)) { start.current = null; settleDeck(e.currentTarget); return; }
               const dx = e.clientX - start.current.x;
               if (!start.current.horizontal) {
-                if (Math.abs(dx) <= 8 || Math.abs(dx) <= Math.abs(e.clientY - start.current.y)) return;
+                const dy = Math.abs(e.clientY - start.current.y);
+                // Once scrolling vertically, a diagonal drift must not turn a card.
+                if (dy > 8 && dy > Math.abs(dx)) { start.current = null; return; }
+                if (Math.abs(dx) <= 8 || Math.abs(dx) <= dy) return;
                 start.current.horizontal = true;
                 e.currentTarget
                   .querySelectorAll(".poster,.poster canvas,.behind,.iceFlash,.fullCard")
@@ -318,6 +331,7 @@ export default function Page() {
                 swiped.current = true;
                 e.currentTarget.setAttribute("data-dragging", "");
               }
+              if (!effects || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
               const travel = Math.max(-1, Math.min(1, dx / 150));
               const element = e.currentTarget;
               cancelAnimationFrame(dragFrame.current);

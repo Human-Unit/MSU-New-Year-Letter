@@ -1,5 +1,11 @@
 import { marks, colors, type Item } from "../../lib/studio/model";
 
+const textStyles = [
+  { title: "Заголовок", style: { size: 96, weight: 700, line: 1.08, spacing: 0, align: "center" } },
+  { title: "Пожелание", style: { size: 54, weight: 500, line: 1.25, spacing: 0, align: "left" } },
+  { title: "Подпись", style: { size: 38, weight: 500, line: 1.18, spacing: 0, align: "right" } },
+] as const;
+
 export function Properties({
   item: o,
   update,
@@ -42,6 +48,20 @@ export function Properties({
             value={o.t}
             onChange={(e) => update({ t: e.target.value }, "t")}
           />
+          <div className="textStyleSet" role="group" aria-label="Оформление текста">
+            {textStyles.map(({ title, style }) => (
+              <button
+                type="button"
+                key={title}
+                aria-pressed={(o.size ?? 86) === style.size && (o.weight ?? 700) === style.weight &&
+                  (o.line ?? 1.12) === style.line && (o.spacing ?? 0) === style.spacing &&
+                  (o.align ?? "center") === style.align}
+                onClick={() => update(style)}
+              >
+                {title}
+              </button>
+            ))}
+          </div>
           <div className="settingRow">
             <select
               aria-label="Начертание"
