@@ -2,6 +2,10 @@
 import sharp from "sharp";
 import { mkdir, readdir, writeFile } from "node:fs/promises";
 
+// The largest mark on a 1080-wide export is 123 px tall. Keep the master untouched.
+await sharp("public/brand/emblem-light.png").resize({ height: 420 })
+  .webp({ lossless: true, effort: 6 }).toFile("public/brand/emblem-light.webp");
+
 const widths = {
   paper: 1080,
   folds: 1080,

@@ -58,6 +58,8 @@ export function loadAssets(): Promise<Assets> {
 }
 
 export type Artwork = Partial<Record<Part, HTMLImageElement>>;
+// Retain only a short swipe history. Each decoded 1080 × 1920 layer can cost 8 MiB.
+const maxFullStyles = 4;
 const fullArt = new Map<number, Artwork>();
 const smallArt = new Map<number, Artwork>();
 
@@ -68,7 +70,11 @@ export function cachedArt(style: number, small = false) {
 export async function loadArt(style: number, small = false, priority: Priority = "auto"): Promise<Artwork> {
   const ready = small ? smallArt : fullArt;
   const cached = ready.get(style);
-  if (cached) return cached;
+  if (cached) {
+    ready.delete(style);
+    ready.set(style, cached);
+    return cached;
+  }
   const entries = await Promise.all(
     templates[style].parts.map(async (key) => {
       const src = "/assets/" + (small ? "small/" : "") + key + ".webp";
@@ -78,5 +84,14 @@ export async function loadArt(style: number, small = false, priority: Priority =
   // Concurrent requests for the same style share the exact ready object.
   const art = ready.get(style) ?? Object.fromEntries(entries);
   ready.set(style, art);
+  if (!small && fullArt.size > maxFullStyles) {
+    const oldest = fullArt.keys().next().value!;
+    fullArt.delete(oldest);
+    // Shared layers (notably paper) stay decoded for the remaining cards.
+    for (const key of templates[oldest].parts) {
+      if (![...fullArt.values()].some((other) => other[key]))
+        cache.delete("/assets/" + key + ".webp");
+    }
+  }
   return art;
 }

@@ -1,7 +1,7 @@
 import { openLink, createLink, designOf, compactCode, compactDesign, seal } from "../../lib/cards/link.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { initial, randomGreeting, message, validate, credit } from "../../lib/cards/model.ts";
+import { initial, randomGreeting, message, validate, credit, selectStyle, suggestedGreeting } from "../../lib/cards/model.ts";
 import { count, wrap } from "../../lib/cards/text-layout.ts";
 import { greetings } from "../../lib/cards/greetings.ts";
 import { templates } from "../../lib/cards/templates.ts";
@@ -142,4 +142,31 @@ test("optional council credit is preserved across all 48 card variants", async (
       const personalized = new URL(await createLink(custom, "https://example.org"));
       assert.deepEqual(await openLink(designOf(custom), personalized.hash), custom);
     }
+});
+
+test("theme suggestions are valid and preserve explicit choices", () => {
+  for (const [style] of templates.entries()) {
+    const next = selectStyle({ ...initial, style: (style + 1) % templates.length }, style, true);
+    const suggested = suggestedGreeting(style);
+    assert.equal(next.category, suggested.category);
+    assert.equal(next.choice, suggested.choice);
+    assert.equal(validate(next), "");
+  }
+  const cocoa = selectStyle(initial, 14, true);
+  assert.equal(cocoa.category, 6);
+  const diploma = selectStyle(cocoa, 15, true);
+  assert.equal(diploma.category, 0);
+  assert.deepEqual(selectStyle(cocoa, 14, true), cocoa);
+  const personal = { ...initial, category: 2, choice: 3, recipient: "Друг", sender: "Я", showCredit: false };
+  assert.deepEqual(selectStyle(personal, 15, false), { ...personal, style: 15 });
+  const custom = { ...personal, custom: true, draft: "Мой текст" };
+  assert.deepEqual(selectStyle(custom, 14, true), { ...custom, style: 14 });
+});
+
+test("suggested greetings are encoded without changing frozen V2 IDs", async () => {
+  for (const [style] of templates.entries()) {
+    const model = { ...initial, style, ...suggestedGreeting(style) };
+    const url = new URL(await createLink(model, "https://example.org"));
+    assert.deepEqual(await openLink(designOf(model), url.hash), model);
+  }
 });

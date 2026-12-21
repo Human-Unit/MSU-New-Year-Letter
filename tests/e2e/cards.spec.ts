@@ -355,6 +355,8 @@ test("motion responds to reduced motion preferences", async ({ page }) => {
 });
 test("responsive, keyboard and focus", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Создать свою открытку" })).toBeFocused();
   for (const name of [
     "Ещё",
     "Предыдущий стиль",
@@ -742,4 +744,50 @@ test("council credit switch keeps personal signature and export", async ({ page 
   await expect(save(page)).toBeEnabled();
   await toggle.click();
   await expect(page.locator("#description")).toContainText("Создано в конструкторе");
+});
+
+test("themed presets follow styles until the visitor chooses a wish", async ({ page }) => {
+  const desc = page.locator("#description");
+  await button(page, "Предыдущий стиль").click();
+  await expect(desc).toContainText(greetings[0].items[0]);
+  await button(page, "Предыдущий стиль").click();
+  await expect(desc).toContainText(greetings[6].items[0]);
+  await button(page, "Текст").click();
+  await button(page, "Следующее пожелание").click();
+  await expect(desc).toContainText(greetings[6].items[1]);
+  await button(page, "Следующий стиль").click();
+  await expect(desc).toContainText(greetings[6].items[1]);
+  await button(page, "Свой текст").click();
+  await page.fill("textarea", "Личное пожелание");
+  await button(page, "Предыдущий стиль").click();
+  await expect(desc).toContainText("Личное пожелание");
+  await expect(save(page)).toBeEnabled();
+});
+
+test("mobile blank draft stays visible and text size matches the downloaded PNG", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await button(page, "Текст").click();
+  await button(page, "Свой текст").click();
+  const description = page.locator("#description");
+  await expect(description).toContainText("Создано в конструкторе");
+  await expect(page.locator(".veil")).toHaveCount(0);
+  await expect(canvas(page)).toHaveAttribute("aria-hidden", "false");
+  await expect(save(page)).toBeDisabled();
+  await page.fill("textarea", "Привет!");
+  await expect(save(page)).toBeEnabled();
+  const pixels = () => canvas(page).evaluate((el) => (el as HTMLCanvasElement).toDataURL());
+  const original = await pixels();
+  const slider = page.getByLabel("Размер текста", { exact: true });
+  await slider.press("End");
+  await expect(slider).toHaveValue("140");
+  await expect(save(page)).toBeEnabled();
+  expect((await pixels()) !== original).toBe(true);
+  await download(page);
+  await button(page, "Вернуть размер текста 100%").click();
+  await expect(save(page)).toBeEnabled();
+  expect((await pixels()) === original).toBe(true);
+  await page.fill("textarea", "");
+  await expect(description).not.toContainText("Привет!");
+  await expect(page.locator(".veil")).toHaveCount(0);
+  await expect(save(page)).toBeDisabled();
 });

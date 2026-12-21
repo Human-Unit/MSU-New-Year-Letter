@@ -20,6 +20,12 @@ if (process.env.VERCEL_ENV === "production") {
 
 const config: NextConfig = {
   outputFileTracingIncludes: { "/cover/*": ["./covers/*.png"] },
+  async headers() {
+    return ["assets", "brand", "fonts", "ice"].map((folder) => ({
+      source: "/" + folder + "/:path*",
+      headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }],
+    }));
+  },
   devIndicators: false,
   poweredByHeader: false,
   turbopack: { root: process.cwd() },

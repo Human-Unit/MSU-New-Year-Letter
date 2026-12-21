@@ -54,50 +54,6 @@ body:has(.studio) {
 #extra button:focus-visible {
   outline-color: var(--blue);
 }
-.headerSnow {
-  flex: 1;
-  height: 50px;
-  position: relative;
-  pointer-events: none;
-  background: radial-gradient(circle, #ffffffbf 1px, transparent 1.6px) 0 5px / 89px 37px;
-}
-.headerSnow::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(circle, white 1px, transparent 1.5px) 0 -14px / 153px 53px;
-}
-.headerSnow svg {
-  position: absolute;
-  width: 28px;
-  left: 18%;
-  top: 6px;
-  opacity: 0.58;
-  rotate: 15deg;
-  stroke-width: 4;
-}
-.headerSnow svg:nth-child(2) {
-  left: 50%;
-  top: 23px;
-  width: 18px;
-  opacity: 0.78;
-}
-.headerSnow svg:last-child {
-  left: 80%;
-  width: 37px;
-  opacity: 0.32;
-  rotate: -14deg;
-}
-@media (max-width: 1100px) {
-  .headerSnow svg:last-child {
-    display: none;
-  }
-}
-@media (max-width: 759px) {
-  .headerSnow {
-    display: none;
-  }
-}
 .studio .festoon {
   position: static;
   width: 64px;
@@ -380,15 +336,29 @@ body:has(.studio) {
   }
 }
 @media (max-width: 759px) {
-  #section-0 {
-    display: contents;
+  #panel {
+    position: relative;
+    padding-block: 0;
+    overflow-x: hidden;
+    overflow-anchor: none;
   }
-  #panel:has(.strip) {
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    padding-bottom: 0;
+  #panel > section { padding-block: 14px 18px; margin: 0; }
+  #panel > section + section { border-top: 1px solid #9bafda80; }
+  #panel .strip {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: clamp(82px, 25vw, 105px);
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior: auto;
+    overscroll-behavior-x: contain;
+    scroll-padding-inline: 7px;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
   }
+  #panel .strip button { scroll-snap-align: start; }
+  #panel .custom textarea { min-height: 108px; height: clamp(108px, 15dvh, 144px); }
+
 }
 .styleHead {
   padding: 0 4px 10px;
@@ -867,9 +837,7 @@ body:has(.studio) {
   .studio #panel {
     padding: 10px 14px;
   }
-  .studio #panel:has(.strip) {
-    padding-bottom: 0;
-  }
+
   .studio .styleHead {
     padding-bottom: 6px;
   }
@@ -906,7 +874,10 @@ body:has(.studio) {
 @media (max-width: 759px) {
   .studio.editing[data-typing] .inspector {
     transition: none;
-    height: min(390px, calc(var(--visible, 100dvh) - 120px));
+    height: clamp(148px, calc(var(--visible, 100dvh) - 168px), 360px);
+  }
+  .studio.editing[data-typing] .handle {
+    display: none;
   }
   .studio.editing[data-typing] .tools svg {
     display: none;
@@ -914,8 +885,8 @@ body:has(.studio) {
   .studio.editing[data-typing] .tools button {
     min-height: 44px;
   }
-  .studio.editing[data-typing] textarea {
-    min-height: 92px;
+  .studio.editing[data-typing] #panel textarea {
+    min-height: 74px;
     height: calc(var(--visible) - 286px);
     max-height: 140px;
   }
@@ -1173,78 +1144,8 @@ body:has(.studio) {
     display: none;
   }
 }
-.createOwn {
-  position: absolute;
-  z-index: 2;
-  top: calc(env(safe-area-inset-top) + 18px);
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 10px 18px;
-  color: var(--blue);
-  background: white;
-  border-radius: 24px;
-  text-decoration: none;
-  font-weight: 650;
-  white-space: nowrap;
-}
-.createOwn:focus-visible {
-  outline-color: white;
-}
-.studio[data-typing] .createOwn {
-  display: none;
-}
-@media (max-width: 1199px) {
-  .studio .council {
-    display: none;
-  }
-  .createOwn {
-    left: 60%;
-  }
-}
-@media (max-width: 759px) {
-  .studio .festoon,
-  .studio .headerSnow {
-    display: none;
-  }
-  .createOwn {
-    top: calc(env(safe-area-inset-top) + 10px);
-    left: auto;
-    right: calc(var(--pad) + 48px);
-    transform: none;
-    font-size: 14px;
-    padding: 10px 13px;
-  }
-  .studio h1 {
-    font-size: 18px;
-  }
-}
-@media (max-width: 475px) {
-  .studio h1 {
-    font-size: 0;
-  }
-  .studio h1:after {
-    content: "Открытки";
-    font-size: 16px;
-  }
-}
-@media (max-height: 520px) and (max-width: 759px) {
-  .createOwn {
-    top: calc(env(safe-area-inset-top) + 2px);
-  }
-}
-@media (max-width: 370px) {
-  .createOwn {
-    font-size: 12px;
-    padding-inline: 9px;
-  }
-  .studio h1:after {
-    font-size: 14px;
-  }
-}
-@media (min-width: 760px) and (max-width: 899px) {
-  .studio .festoon {
-    display: none;
-  }
+@media (max-width: 899px) {
+  .studio .festoon { display: none; }
 }
 
 .creditToggle {

@@ -77,7 +77,8 @@ test("lightweight preview is visible before full artwork and only full canvas ca
   await page.goto("/", { waitUntil: "domcontentloaded" });
   const save = page.getByRole("button", { name: "Сохранить открытку" });
   try {
-    await expect(page.locator(".previewQuality")).toBeVisible();
+    await expect(page.locator(".poster canvas")).toHaveAttribute("aria-hidden", "false");
+    await expect(page.locator(".previewQuality")).toHaveCount(0);
     await expect(page.locator(".veil")).toHaveCount(0);
     await expect(page.locator(".poster canvas")).toBeVisible();
     await expect(save).toBeDisabled();
@@ -85,7 +86,8 @@ test("lightweight preview is visible before full artwork and only full canvas ca
     await page.getByRole("button", { name: "Следующий стиль" }).click();
     await expect(page.locator(".caption")).toContainText("Университет");
     await page.getByRole("button", { name: "Предыдущий стиль" }).click();
-    await expect(page.locator(".previewQuality")).toBeVisible();
+    await expect(page.locator(".poster canvas")).toHaveAttribute("aria-hidden", "false");
+    await expect(page.locator(".previewQuality")).toHaveCount(0);
     await expect(save).toBeDisabled();
   } finally { release(); }
   await expect(save).toBeEnabled();
@@ -181,4 +183,35 @@ test("quick navigation leaves only the latest card and its export", async ({ pag
     (el) => el.getAnimations().filter((a) => a.playState === "running").length
   )).toBe(0);
   await expect(page.locator(".deck")).not.toHaveAttribute("data-dragging", "");
+});
+
+test("mobile starts with only the current full-size artwork", async ({ page }) => {
+  const paths = new Set<string>();
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (/^\/assets\/[^/]+\.webp$/.test(path)) paths.add(path);
+  });
+  await page.goto("/");
+  await expect(page.locator(".primary")).toBeEnabled();
+  await page.waitForLoadState("networkidle");
+  expect([...paths].sort()).toEqual(["/assets/folds.webp", "/assets/paper.webp", "/assets/plane.webp"]);
+  await page.getByRole("button", { name: "Следующий стиль" }).click();
+  await expect(page.locator(".primary")).toBeEnabled();
+  expect(paths.has("/assets/campus.webp")).toBe(true);
+});
+
+test("header actions fit without crossing the title or the viewport", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator(".primary")).toBeEnabled();
+  for (const width of [320, 360, 380, 390, 520, 521, 760, 900, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    const [brand, create, more] = await page.locator("header :is(.brand, .createOwn, [popoverTarget])")
+      .evaluateAll((items) => items.map((item) => item.getBoundingClientRect().toJSON()));
+    expect(brand.right).toBeLessThan(create.left);
+    expect(create.right).toBeLessThanOrEqual(more.left);
+    expect(more.right).toBeLessThanOrEqual(width);
+    expect(create.height).toBeGreaterThanOrEqual(44);
+  }
+  await page.getByRole("button", { name: "Ещё" }).click();
+  await expect(page.getByRole("button", { name: "Сбросить открытку" })).toBeVisible();
 });

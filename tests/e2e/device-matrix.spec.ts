@@ -55,6 +55,9 @@ test.describe("browser-dispatched touch input",()=>{
     await gesture([[14,1],[26,1],[4,0]]);
     await expect(caption).toHaveText("2 / 16");
     await gesture([[1,-16],[2,-44],[3,-70]]);
+    await expect(page.locator("#panel")).toBeVisible();
+    await page.locator("#panel").evaluate(el => el.scrollTo(0, el.scrollHeight));
+    await expect(page.locator(".formats")).toBeInViewport();
     await expect(caption).toHaveText("2 / 16");
   });
 });

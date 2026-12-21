@@ -24,9 +24,9 @@ export function createPngQueue(now = () => performance.now()) {
     }, Math.max(0, pending.due - now()));
   }
 
-  return (run: () => Promise<void>) => {
+  return (run: () => Promise<void>, editing = false) => {
     const time = now();
-    const job = { run, due: time + (time - lastRequest < 250 ? 90 : 0) };
+    const job = { run, due: time + (editing ? 280 : time - lastRequest < 250 ? 90 : 0) };
     lastRequest = time;
     pending = job;
     arm();

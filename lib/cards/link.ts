@@ -55,7 +55,8 @@ const aad = (design: string) => encoder.encode("fmgu-2027/1/" + design);
 function snapshotJson(m: Model, preset: number) {
   const fields: (string | number)[] = [!m.custom && preset >= 0 ? preset : message(m), m.recipient, m.sender];
   // Optional fourth field preserves the existing V2 layout for default cards.
-  if (m.showCredit === false) fields.push(0);
+  if (m.textScale !== 100) fields.push(Number(m.showCredit), m.textScale);
+  else if (m.showCredit === false) fields.push(0);
   else while (fields.length > 1 && fields.at(-1) === "") fields.pop();
   return JSON.stringify(fields);
 }
@@ -74,7 +75,7 @@ export async function createShareLink(m: Model, origin: string, original?: strin
   if (validate(m)) throw Error("invalid");
   const preset = presetTexts.indexOf(message(m));
   const url = new URL("/c/" + compactCode(m), origin);
-  if (!m.custom && preset >= 0 && !m.recipient && !m.sender && m.showCredit !== false) {
+  if (!m.custom && preset >= 0 && !m.recipient && !m.sender && m.showCredit !== false && m.textScale === 100) {
     url.hash = "p" + preset.toString(36);
     return url.href;
   }
@@ -124,8 +125,9 @@ export async function openLink(design: string, hash: string): Promise<Model> {
     : hash.startsWith("#v3.") ? await openCompact(design, hash.slice(4), true)
     : hash.startsWith("#p") ? catalogueFields(hash)
     : null;
-  if (!Array.isArray(fields) || (fields.length !== 4 && fields.length !== 5)) throw Error("fields");
-  const [text, recipient, sender, custom, showCredit = true] = fields;
+  if (!Array.isArray(fields) || (fields.length !== 4 && fields.length !== 5 &&
+    !(fields.length === 6 && /^#v[23]\./.test(hash)))) throw Error("fields");
+  const [text, recipient, sender, custom, showCredit = true, textScale = 100] = fields;
   if (
     typeof text !== "string" ||
     typeof recipient !== "string" ||
@@ -135,7 +137,7 @@ export async function openLink(design: string, hash: string): Promise<Model> {
     /[\r\n]/.test(recipient + sender)
   )
     throw Error("fields");
-  const model: Model = { ...initial, ...settings, recipient, sender, showCredit, custom: true, draft: text };
+  const model: Model = { ...initial, ...settings, recipient, sender, showCredit, textScale, custom: true, draft: text };
   // A forged link must never attribute arbitrary text to the council.
   if (!custom) {
     const category = greetings.findIndex((g) => g.items.includes(text));
@@ -193,13 +195,14 @@ async function openCompact(design: string, token: string, cyrillic = false) {
   const json = cyrillic ? readCyrillicJson(body) : new TextDecoder("utf-8", { fatal: true }).decode(body);
   const fields: unknown = JSON.parse(json);
   if (cyrillic && encoder.encode(JSON.stringify(fields)).length > 8192) throw Error("size");
-  if (!Array.isArray(fields) || fields.length < 1 || fields.length > 4) throw Error("fields");
-  const [value, recipient = "", sender = "", hidden] = fields;
+  if (!Array.isArray(fields) || fields.length < 1 || fields.length > 5) throw Error("fields");
+  const [value, recipient = "", sender = "", hidden, scale] = fields;
   if (fields.length === 4 && hidden !== 0) throw Error("fields");
+  if (fields.length === 5 && (hidden !== 0 && hidden !== 1)) throw Error("fields");
   const preset = typeof value === "number" && Number.isInteger(value) && value >= 0;
   const text = preset ? presetTexts[value] : value;
   if (typeof text !== "string") throw Error("fields");
-  return [text, recipient, sender, !preset, hidden !== 0];
+  return [text, recipient, sender, !preset, hidden !== 0, scale];
 }
 
 export async function unseal(design: string, token: string) {

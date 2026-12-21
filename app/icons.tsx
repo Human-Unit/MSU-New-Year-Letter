@@ -1,4 +1,5 @@
 const paths = {
+  compose: "M14 6 18 10M4 20l5-1L21 7a2.83 2.83 0 0 0-4-4L5 15zM4 3v6M1 6h6M17 16v5M14.5 18.5h5",
   gallery: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
   type: "M4 7V4h16v3M12 4v16m-4 0h8",
   signature: "M3 18c6-3 12-16 8-15S3 23 11 15s-1 5 5 1q3-2 5-1M3 21h18",
