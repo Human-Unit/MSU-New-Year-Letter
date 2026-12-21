@@ -1,4 +1,4 @@
-import Konva from "konva";
+import * as Konva from "./konva";
 import { type Item, type Doc, colors, height } from "./model";
 
 type Pictures = Record<string, HTMLImageElement>;
@@ -139,7 +139,7 @@ export function board(
   change: (items: Item[]) => void,
   busy: () => void,
 ) {
-  Konva.pixelRatio = Math.min(window.devicePixelRatio, 2);
+  Konva.settings.pixelRatio = Math.min(window.devicePixelRatio, 2);
   const stage = new Konva.Stage({ container: host, width: 1, height: 1 });
   const base = new Konva.Layer(),
     overlay = new Konva.Layer();
@@ -168,7 +168,7 @@ export function board(
   }
   function fit(width: number) {
     // Bound preview backing buffers even on a high-DPI tablet at 400% zoom.
-    width = Math.min(width, (4096 * 1080) / (height(doc) * Konva.pixelRatio));
+    width = Math.min(width, (4096 * 1080) / (height(doc) * Konva.settings.pixelRatio));
     scale = width / 1080;
     stage.size({ width, height: height(doc) * scale });
     base.scale({ x: scale, y: scale });
