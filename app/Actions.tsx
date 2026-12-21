@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { canShare } from "../lib/cards/export";
 import { createShareLink, socialLinks } from "../lib/cards/link";
+import { shortId, splitShortCard } from "../lib/cards/short-parts";
 import { message, type Model } from "../lib/cards/model";
 import { Icon } from "./icons";
 
@@ -144,6 +145,44 @@ function ShareMenu({
   const [info, setInfo] = useState("");
   const [manual, setManual] = useState("");
   const [instagram, setInstagram] = useState(false);
+  const [shortEnabled, setShortEnabled] = useState(false);
+  const [shortResult, setShortResult] = useState<{ url: string; expiresAt: string }>();
+  const [shortBusy, setShortBusy] = useState(false);
+  const parts = !studio && url ? splitShortCard(url, location.origin) : undefined;
+  useEffect(() => {
+    if (studio) return;
+    const controller = new AbortController();
+    fetch("/api/short-card", { signal: controller.signal, cache: "no-store" })
+      .then((response) => response.ok ? response.json() : null)
+      .then((data) => { if (data?.enabled === true && !controller.signal.aborted) setShortEnabled(true); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [studio]);
+
+  async function createTemporaryLink() {
+    if (!parts || shortBusy || shortResult) return;
+    setShortBusy(true);
+    setInfo("");
+    try {
+      const response = await fetch("/api/short-card", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(parts.remote), signal: AbortSignal.timeout(6500),
+      });
+      if (response.status === 429) {
+        setInfo("Все 1000 временных ссылок заняты. Обычную ссылку можно скопировать ниже.");
+        return;
+      }
+      if (!response.ok) throw Error();
+      const data = await response.json();
+      if (!shortId.test(data.id) || typeof data.expiresAt !== "string"
+          || !Number.isFinite(Date.parse(data.expiresAt))) throw Error();
+      const next = new URL("/s/" + data.id, location.origin);
+      next.hash = parts.prefix;
+      setShortResult({ url: next.href, expiresAt: data.expiresAt });
+    } catch {
+      setInfo("Временная ссылка недоступна. Обычную ссылку можно скопировать ниже.");
+    } finally { setShortBusy(false); }
+  }
   const sendFile = canShare(file);
   const sendUrl = !!url && typeof navigator.share === "function" && !sendFile;
   useEffect(() => {
@@ -245,6 +284,23 @@ function ShareMenu({
           </p>
         )}
         <div className="shareList">
+          {shortEnabled && parts && (!shortResult ? (
+            <>
+              <p className="privacy">Временная ссылка действует не более 30 дней. На сервере хранится только часть зашифрованной открытки без ключа. Обычная ссылка не истекает.</p>
+              <button disabled={shortBusy} onClick={createTemporaryLink}>
+                <Icon name="link" />
+                {shortBusy ? "Готовим временную ссылку…" : "Создать временную ссылку"}
+              </button>
+            </>
+          ) : (
+            <>
+              <p className="privacy">Временная ссылка действует до <time dateTime={shortResult.expiresAt}>{new Intl.DateTimeFormat("ru", { dateStyle: "long", timeStyle: "short" }).format(new Date(shortResult.expiresAt))}</time>.</p>
+              <button onClick={() => copy(shortResult.url, "Временная ссылка скопирована")}>
+                <Icon name="link" />
+                Скопировать временную ссылку
+              </button>
+            </>
+          ))}
           <button disabled={!url} onClick={() => copy(url!, "Ссылка скопирована")}>
             <Icon name="link" />
             Скопировать ссылку
