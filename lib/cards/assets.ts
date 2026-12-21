@@ -51,7 +51,7 @@ export function loadFont(): Promise<string> {
 let brand: Promise<Assets> | undefined;
 export function loadAssets(): Promise<Assets> {
   if (!brand) brand = Promise.all([
-    loadFont(), image("/brand/emblem-blue.png", "high"), image("/brand/emblem-light.png", "high"),
+    loadFont(), image("/brand/emblem-blue.webp", "high"), image("/brand/emblem-light.webp", "high"),
   ]).then(([family, blue, light]) => ({ family, blue, light }))
     .catch((error) => { brand = undefined; throw error; });
   return brand;

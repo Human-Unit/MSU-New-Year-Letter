@@ -46,8 +46,8 @@ export default function Page() {
   preload("/fonts/nt-somic.woff2", { as: "font", type: "font/woff2", crossOrigin: "anonymous" });
   for (const part of templates[model.style].parts)
     preload("/assets/small/" + part + ".webp", { as: "image", fetchPriority: "high" });
-  preload("/brand/emblem-blue.png", { as: "image", fetchPriority: "high" });
-  preload("/brand/emblem-light.png", { as: "image", fetchPriority: "high" });
+  preload("/brand/emblem-blue.webp", { as: "image", fetchPriority: "high" });
+  preload("/brand/emblem-light.webp", { as: "image", fetchPriority: "high" });
   const { assets, failed, reload, art, previewArt, artFailed, retryArt } = useAssets(model.style, true);
   const [result, report] = useState<Result>();
   const current = result?.model === model ? result : undefined;

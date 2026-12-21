@@ -5,6 +5,8 @@ if (process.env.VERCEL_ENV === "production") {
   const assets = [
     "brand/emblem-blue.png",
     "brand/emblem-light.png",
+    "brand/emblem-blue.webp",
+    "brand/emblem-light.webp",
     "fonts/nt-somic.woff2",
     "fonts/LICENSE.txt",
   ];

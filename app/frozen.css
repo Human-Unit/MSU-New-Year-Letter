@@ -41,7 +41,7 @@
   content: "";
   position: absolute;
   inset: 43% 39% 34% 46%;
-  background: url(/brand/emblem-light.png) center/contain no-repeat;
+  background: url(/brand/emblem-light.webp) center/contain no-repeat;
   transform: rotate(11deg);
   opacity: 0.94;
 }
