@@ -39,6 +39,31 @@ export function wrap(text: string, width: number, measure: Measure) {
   return lines;
 }
 
+// Improve a short last line without changing explicit breaks or splitting graphemes.
+// Only reflow a boundary when it originally fell on a single, ordinary space.
+export function balanceClosingLines(lines: string[], text: string, width: number, measure: Measure) {
+  if (lines.length < 2 || /[^\S ]| {2}/u.test(text) || lines.join(" ") !== text.trim())
+    return lines;
+  const next = lines.slice();
+  const i = next.length - 2;
+  let left = next[i], right = next[i + 1];
+  let difference = measure(left) - measure(right);
+  while (difference > 0) {
+    const cut = left.lastIndexOf(" ");
+    if (cut < 1) break;
+    const shorter = left.slice(0, cut);
+    const longer = left.slice(cut + 1) + " " + right;
+    const w = measure(longer), d = measure(shorter) - w;
+    if (w > width || Math.abs(d) >= difference) break;
+    left = shorter;
+    right = longer;
+    difference = d;
+  }
+  next[i] = left;
+  next[i + 1] = right;
+  return next;
+}
+
 export function fit(
   ctx: CanvasRenderingContext2D,
   text: string,
@@ -48,6 +73,7 @@ export function fit(
   height: number,
   max: number,
   min: number,
+  balanceLastLine = false,
 ) {
   for (let size = max; size >= min; size -= 2) {
     const font = `${weight} ${size}px ${family}`;
@@ -57,8 +83,9 @@ export function fit(
       return Math.max(m.width, m.actualBoundingBoxLeft + m.actualBoundingBoxRight);
     };
     const step = Math.round(size * 1.19);
-    const lines = wrap(text, width, measure);
+    let lines = wrap(text, width, measure);
     if (lines.length * step > height || lines.some((line) => measure(line) > width)) continue;
+    if (balanceLastLine) lines = balanceClosingLines(lines, text, width, measure);
     const metrics = lines.map((line) => ctx.measureText(line));
     const ascent = Math.max(...metrics.map((m) => m.actualBoundingBoxAscent));
     const descent = Math.max(...metrics.map((m) => m.actualBoundingBoxDescent));

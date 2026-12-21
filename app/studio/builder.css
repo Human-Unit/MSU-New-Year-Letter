@@ -689,3 +689,26 @@
   .builder :is(.settingRow select, .formatRow select) { font-size: 16px; }
   .builder :is(.props input[type="range"], .layerTools button, .magnify button) { min-height: 44px; }
 }
+
+/* Text roles are real layer styles: editing, sharing and PNG use one document. */
+.textStyleSet {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+.textStyleSet button {
+  min-width: 0;
+  min-height: 44px;
+  padding: 4px;
+  border: 1px solid #ced7ed;
+  border-radius: 8px;
+  background: white;
+  color: #243455;
+  font-size: 12px;
+}
+.textStyleSet button[aria-pressed="true"] {
+  background: #e9efff;
+  border-color: var(--blue);
+  color: var(--blue);
+  font-weight: 700;
+}

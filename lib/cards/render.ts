@@ -18,6 +18,9 @@ export function renderCard(canvas: HTMLCanvasElement, model: Model, assets: Asse
   c.textBaseline = "alphabetic";
 
   c.imageSmoothingQuality = "high";
+  const personal = model.custom;
+  const shortMessage = personal && Array.from(model.draft.trim()).length <= 52;
+  let ornament = personal ? (feed ? 20 : 28) : 0;
   const height = feed ? 536 : 700;
   const spacing = feed ? 10 : 16;
   const name = (s: string) =>
@@ -30,27 +33,46 @@ export function renderCard(canvas: HTMLCanvasElement, model: Model, assets: Asse
     (recipient ? recipient.height + spacing : 0) +
     (sender ? sender.height + spacing : 0) +
     (author?.height ?? 0);
-  const body = fit(
-    c,
-    message(model),
-    family,
-    600,
-    876,
-    height - extra - spacing,
-    feed ? 54 : 64,
-    feed ? 30 : 36,
-  );
-  const gap = sender || author ? Math.min(feed ? 36 : 54, height - extra - body.height) : 0;
-  const total = extra + body.height + gap;
+  const fitBody = (width: number, max: number, weight: number) =>
+    fit(c, message(model), family, weight, width, height - extra - spacing - ornament,
+      max, feed ? 30 : 36, personal);
+  let body: ReturnType<typeof fit>;
+  try {
+    body = fitBody(personal ? 844 : 876,
+      shortMessage ? (feed ? 70 : 84) : feed ? 54 : 64,
+      personal && !shortMessage ? 500 : 600);
+  } catch (error) {
+    if (!personal) throw error;
+    // Never lose a previously valid letter to decorative padding.
+    ornament = 0;
+    body = fitBody(876, feed ? 54 : 64, 600);
+  }
+  const gap = sender || author ? Math.min(feed ? 36 : 54, height - extra - ornament - body.height) : 0;
+  const total = extra + body.height + gap + ornament;
   c.save();
   let y = compose(c, style, assets, art, h, total);
   c.restore();
   c.textAlign = style.centered ? "center" : "left";
   c.fillStyle = style.color;
+  const anchor = style.centered ? 540 : ornament ? 116 : 100;
+  if (ornament) {
+    // A printer's ornament separates the illustration from a personal letter.
+    // Draw it on the shared canvas so the downloaded card looks the same.
+    const x = style.centered ? anchor - 33 : anchor;
+    c.save();
+    c.globalAlpha = 0.78;
+    c.fillRect(x, y + 5, 25, 2);
+    c.fillRect(x + 41, y + 5, 25, 2);
+    c.translate(x + 33, y + 6);
+    c.rotate(Math.PI / 4);
+    c.fillRect(-3, -3, 6, 6);
+    c.restore();
+    y += ornament;
+  }
   const draw = (block: typeof body) => {
     c.font = block.font;
     for (const line of block.lines) {
-      c.fillText(line, c.textAlign === "center" ? 540 : 100, y + block.baseline);
+      c.fillText(line, anchor, y + block.baseline);
       y += block.step;
     }
   };

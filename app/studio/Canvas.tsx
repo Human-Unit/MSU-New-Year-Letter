@@ -3,6 +3,7 @@ import { board } from "../../lib/studio/render";
 import { resources, type Draft } from "../../lib/studio/store";
 import { height, type Item, type Doc } from "../../lib/studio/model";
 import { createFile } from "../../lib/cards/export";
+import { createPngQueue } from "../../lib/cards/png-queue";
 
 type Props = {
   draft: Draft;
@@ -24,6 +25,7 @@ export default function Canvas(props: Props) {
     factor = useRef(1),
     working = useRef(false);
   const { draft, ids, view } = props;
+  const [preparePng] = useState(createPngQueue);
   useLayoutEffect(() => {
     latest.current = props;
   });
@@ -97,8 +99,8 @@ export default function Canvas(props: Props) {
     const b = api.current!,
       box = area.current!,
       doc = draft.doc;
-    let alive = true,
-      timer = 0;
+    let alive = true;
+    let cancelExport: (() => void) | undefined;
     const width = () =>
       Math.max(
         32,
@@ -114,7 +116,7 @@ export default function Canvas(props: Props) {
         box.dataset.loading = "false";
         size.current = () => b.fit(width());
         setError(false);
-        timer = window.setTimeout(async () => {
+        cancelExport = preparePng(async () => {
           if (working.current) return;
           try {
             const file = await createFile(b.exportCanvas());
@@ -122,16 +124,16 @@ export default function Canvas(props: Props) {
           } catch {
             if (alive) setError(true);
           }
-        }, 150);
+        });
       })
       .catch(() => {
         if (alive) setError(true);
       });
     return () => {
       alive = false;
-      clearTimeout(timer);
+      cancelExport?.();
     };
-  }, [draft, attempt]);
+  }, [draft, attempt, preparePng]);
   function magnify(z: number) {
     factor.current = Math.min(4, Math.max(0.5, z));
     size.current();

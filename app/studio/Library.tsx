@@ -117,7 +117,7 @@ export function Library({
             </>
           ) : active === 2 ? (
             <div className="words">
-              <button onClick={() => add("text", { t: "Ваш текст", weight: 500 })}>
+              <button onClick={() => add("text", { t: "Ваш текст", size: 54, weight: 500, line: 1.25, align: "left" })}>
                 ＋ Свой текст
               </button>
               <button onClick={() => add("text", { t: "С Новым годом!", size: 122 })}>

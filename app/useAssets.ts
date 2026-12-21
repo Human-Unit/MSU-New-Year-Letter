@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { loadAssets, loadArt, cachedArt, type Artwork, type Assets } from "../lib/cards/assets";
 import { templates } from "../lib/cards/templates";
 
@@ -15,6 +15,7 @@ export function useAssets(style?: number, warm = false) {
   }, [attempt]);
 
   const [artAttempt, retryArt] = useState(0);
+  const fetchedInitialFull = useRef(false);
   const [layer, setLayer] = useState<{ style: number; attempt: number; art?: Artwork }>();
   const [preview, setPreview] = useState<{ style: number; art: Artwork }>();
   useEffect(() => {
@@ -25,6 +26,7 @@ export function useAssets(style?: number, warm = false) {
     const fetchFull = () => {
       if (!active || started) return;
       started = true;
+      fetchedInitialFull.current = true;
       clearTimeout(timer);
       loadArt(style, false, "high")
         .then((art) => { if (active) setLayer({ style, attempt: artAttempt, art }); })
@@ -36,7 +38,13 @@ export function useAssets(style?: number, warm = false) {
       // never delays the full request by more than 150 ms.
       timer = window.setTimeout(fetchFull, 150);
       loadArt(style, true, "high")
-        .then((art) => { if (active) setPreview({ style, art }); })
+        .then((art) => {
+          if (!active) return;
+          setPreview({ style, art });
+          // On first open, don't wait out the timer once the thumbnail is ready.
+          // Keep the debounce for subsequent swipes through uncached designs.
+          if (!fetchedInitialFull.current) fetchFull();
+        })
         .catch(() => {});
       // Avoid heavy requests for intermediate styles in a rapid swipe.
     }
