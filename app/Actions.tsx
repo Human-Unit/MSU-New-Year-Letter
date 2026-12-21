@@ -75,7 +75,7 @@ export function Actions({
               ✦ ˚ ✧
             </span>
             <Icon name="save" />
-            {!current && !error ? "Готовим PNG…" : compact ? "Сохранить" : "Сохранить открытку"}
+            {compact ? "Сохранить" : "Сохранить открытку"}
           </button>
           <button
             className="secondary"

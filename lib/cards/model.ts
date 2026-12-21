@@ -18,6 +18,7 @@ export const initial = {
   recipient: "",
   sender: "",
   showCredit: true,
+  textScale: 100,
 };
 export type Model = typeof initial;
 
@@ -59,9 +60,15 @@ export function credit(m: Model) {
     : "С заботой, ваш Студенческий совет";
 }
 
-export function validate(m: Model) {
+export function blankWish(m: Model) {
+  return m.custom && !m.draft.replace(/[\s\p{Default_Ignorable_Code_Point}]/gu, "");
+}
+
+export function validate(m: Model, preview = false) {
   const text = message(m);
-  if (!text.replace(/[\s\p{Default_Ignorable_Code_Point}]/gu, ""))
+  if (!Number.isInteger(m.textScale) || m.textScale < 70 || m.textScale > 140)
+    return "Выбери размер текста от 70 до 140 %.";
+  if (!preview && blankWish(m))
     return "Напиши пожелание или выбери готовое.";
   if (count(text) > 220) return "Сократи пожелание до 220 символов.";
   if (count(m.recipient) > 40) return "Сократи имя получателя до 40 символов.";

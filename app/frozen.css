@@ -940,12 +940,6 @@
 .studio :is(.field input, textarea) {
   background-color: #f8fbffcf;
 }
-.studio .previewQuality {
-  max-width: calc(100% - 12px);
-  white-space: normal;
-  text-align: center;
-  line-height: 1.25;
-}
 .studio .deck[data-dragging] :is(.poster, .fullCard, .behind) {
   will-change: transform, translate, rotate;
 }
@@ -1000,4 +994,39 @@
   .studio .wordmark { border: 0; padding: 0; }
   .studio h1 { font-size: 15px; }
   .studio .createOwn { padding-inline: 9px; }
+}
+
+.studio .sizeControl {
+  display: grid;
+  grid-template-columns: auto minmax(64px, 1fr) 54px;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.studio .sizeControl input {
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  height: 44px;
+  border: 0;
+  accent-color: var(--blue);
+  cursor: pointer;
+  touch-action: pan-y;
+}
+.studio .sizeControl button {
+  color: var(--blue);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  background: #ffffffa6;
+  border-radius: 13px;
+}
+.studio .inspector .sizeControl input:focus-visible { outline: 2px solid var(--blue); }
+@media (max-width: 759px) {
+  .studio .sizeControl { gap: 8px; margin-top: 4px; }
+  .studio .inspector:not([style*="--pull"]) { transition: translate .17s ease-out; }
+  .studio.editing .inspector { backdrop-filter: none; background: #ebf2fffa; }
+  .studio.editing .winterScene * { animation-play-state: paused; }
+  .studio.editing[data-typing] #panel > section { padding-block: 6px 12px; }
 }

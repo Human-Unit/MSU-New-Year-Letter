@@ -336,15 +336,29 @@ body:has(.studio) {
   }
 }
 @media (max-width: 759px) {
-  #section-0 {
-    display: contents;
+  #panel {
+    position: relative;
+    padding-block: 0;
+    overflow-x: hidden;
+    overflow-anchor: none;
   }
-  #panel:has(.strip) {
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    padding-bottom: 0;
+  #panel > section { padding-block: 14px 18px; margin: 0; }
+  #panel > section + section { border-top: 1px solid #9bafda80; }
+  #panel .strip {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: clamp(82px, 25vw, 105px);
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior: auto;
+    overscroll-behavior-x: contain;
+    scroll-padding-inline: 7px;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
   }
+  #panel .strip button { scroll-snap-align: start; }
+  #panel .custom textarea { min-height: 108px; height: clamp(108px, 15dvh, 144px); }
+
 }
 .styleHead {
   padding: 0 4px 10px;
@@ -823,9 +837,7 @@ body:has(.studio) {
   .studio #panel {
     padding: 10px 14px;
   }
-  .studio #panel:has(.strip) {
-    padding-bottom: 0;
-  }
+
   .studio .styleHead {
     padding-bottom: 6px;
   }
@@ -862,7 +874,10 @@ body:has(.studio) {
 @media (max-width: 759px) {
   .studio.editing[data-typing] .inspector {
     transition: none;
-    height: min(390px, calc(var(--visible, 100dvh) - 120px));
+    height: clamp(148px, calc(var(--visible, 100dvh) - 168px), 360px);
+  }
+  .studio.editing[data-typing] .handle {
+    display: none;
   }
   .studio.editing[data-typing] .tools svg {
     display: none;
@@ -870,8 +885,8 @@ body:has(.studio) {
   .studio.editing[data-typing] .tools button {
     min-height: 44px;
   }
-  .studio.editing[data-typing] textarea {
-    min-height: 92px;
+  .studio.editing[data-typing] #panel textarea {
+    min-height: 74px;
     height: calc(var(--visible) - 286px);
     max-height: 140px;
   }

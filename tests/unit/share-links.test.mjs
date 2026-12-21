@@ -54,3 +54,17 @@ test("private messages pick the smaller encoding and preserve the complete visib
   }
   assert.ok(saved);
 });
+
+test("text size survives sharing and stays within editor bounds", async () => {
+  for (const custom of [true, false]) for (const showCredit of [true, false]) {
+    for (const textScale of [70, 115, 140]) {
+      const model = { ...initial, textScale, custom, showCredit, draft: custom ? "Тепла и счастья!" : "" };
+      for (const create of [createLink, createShareLink]) {
+        const url = new URL(await create(model, origin));
+        assert.deepEqual(await openLink(designOf(model), url.hash), model);
+      }
+    }
+  }
+  for (const textScale of [0, 69, 141, 110.5, "90"])
+    await assert.rejects(createShareLink({ ...initial, textScale }, origin));
+});

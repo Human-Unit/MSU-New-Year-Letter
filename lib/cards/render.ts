@@ -2,10 +2,14 @@ import type { Assets, Artwork } from "./assets";
 import { fit } from "./text-layout";
 import { compose } from "./composition";
 import { templates } from "./templates";
-import { type Model, formats, credit, message, validate } from "./model";
+import { type Model, formats, credit, message, validate, blankWish } from "./model";
 
-export function renderCard(canvas: HTMLCanvasElement, model: Model, assets: Assets, art: Artwork) {
-  const error = validate(model);
+// Only the editor retains a single non-personal background, never the user's text.
+type Backdrop = { art: Artwork; assets: Assets; total: number; layer: HTMLCanvasElement; y: number };
+const backgrounds = new WeakMap<HTMLCanvasElement, Backdrop>();
+
+export function renderCard(canvas: HTMLCanvasElement, model: Model, assets: Assets, art: Artwork, editor = false) {
+  const error = validate(model, editor);
   if (error) throw new Error(error);
   const c = canvas.getContext("2d", { alpha: false });
   if (!c) throw new Error("Не удалось открыть холст. Попробуй другой браузер.");
@@ -18,7 +22,8 @@ export function renderCard(canvas: HTMLCanvasElement, model: Model, assets: Asse
   c.textBaseline = "alphabetic";
 
   c.imageSmoothingQuality = "high";
-  const personal = model.custom;
+  const empty = blankWish(model);
+  const personal = model.custom && !empty;
   const shortMessage = personal && Array.from(model.draft.trim()).length <= 52;
   let ornament = personal ? (feed ? 20 : 28) : 0;
   const height = feed ? 536 : 700;
@@ -41,8 +46,8 @@ export function renderCard(canvas: HTMLCanvasElement, model: Model, assets: Asse
     (sender ? sender.height + spacing : 0) +
     (author?.height ?? 0);
   const fitBody = (width: number, max: number, weight: number) =>
-    fit(c, message(model), family, weight, width, height - extra - spacing - ornament,
-      max, feed ? 30 : 36, personal);
+    fit(c, empty ? "" : message(model), family, weight, width, height - extra - spacing - ornament,
+      Math.round(max * model.textScale / 200) * 2, feed ? 30 : 36, personal);
   let body: ReturnType<typeof fit>;
   try {
     body = fitBody(personal ? 844 : 876,
@@ -56,9 +61,30 @@ export function renderCard(canvas: HTMLCanvasElement, model: Model, assets: Asse
   }
   const gap = sender || author ? Math.min(feed ? 36 : 54, height - extra - ornament - body.height) : 0;
   const total = extra + body.height + gap + ornament;
-  c.save();
-  let y = compose(c, style, assets, art, h, total);
-  c.restore();
+  let y: number;
+  if (editor) {
+    let cached = backgrounds.get(canvas);
+    // The artwork depends on the text block height, never on the actual letters.
+    if (!cached || cached.art !== art || cached.assets !== assets ||
+        cached.total !== total || cached.layer.height !== h) {
+      const layer = cached?.layer ?? document.createElement("canvas");
+      if (layer.width !== 1080) layer.width = 1080;
+      if (layer.height !== h) layer.height = h;
+      const bg = layer.getContext("2d", { alpha: false })!;
+      bg.save();
+      bg.imageSmoothingQuality = "high";
+      const top = compose(bg, style, assets, art, h, total);
+      bg.restore();
+      cached = { layer, total, art, assets, y: top };
+      backgrounds.set(canvas, cached);
+    }
+    c.drawImage(cached.layer, 0, 0);
+    y = cached.y;
+  } else {
+    c.save();
+    y = compose(c, style, assets, art, h, total);
+    c.restore();
+  }
   c.textAlign = style.centered ? "center" : "left";
   c.fillStyle = style.color;
   const anchor = style.centered ? 540 : ornament ? 116 : 100;

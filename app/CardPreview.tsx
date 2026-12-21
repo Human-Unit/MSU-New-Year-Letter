@@ -1,6 +1,6 @@
 import { memo, useLayoutEffect, useEffect, useRef, useState } from "react";
 import { type Assets, type Artwork, loadArt, cachedArt } from "../lib/cards/assets";
-import { credit, formats, initial, message, suggestedGreeting, type Model } from "../lib/cards/model";
+import { blankWish, credit, formats, initial, message, suggestedGreeting, type Model } from "../lib/cards/model";
 import { renderCard } from "../lib/cards/render";
 import { templates } from "../lib/cards/templates";
 import { createFile } from "../lib/cards/export";
@@ -13,11 +13,11 @@ const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function reveal(row: HTMLElement, index: number, instant = false) {
   const item = row.children[index] as HTMLElement;
-  const start = item.offsetTop - 7;
-  const end = item.offsetTop + item.offsetHeight + 7 - row.clientHeight;
-  if (start < row.scrollTop - 1 || end > row.scrollTop + 1)
+  const start = item.offsetLeft - 7;
+  const end = item.offsetLeft + item.offsetWidth + 7 - row.clientWidth;
+  if (start < row.scrollLeft - 1 || end > row.scrollLeft + 1)
     row.scrollTo({
-      top: start < row.scrollTop ? start : end,
+      left: start < row.scrollLeft ? start : end,
       behavior: instant || reduced() ? "instant" : "smooth",
     });
 }
@@ -91,7 +91,7 @@ export const Styles = memo(function Styles({
           paint(canvas, Array.from(thumbnails).indexOf(canvas));
         }
       },
-      { root: desktop ? row.closest("#panel") : row, rootMargin: "120px 0px" },
+      { root: desktop ? row.closest("#panel") : row, rootMargin: desktop ? "120px 0px" : "0px 96px" },
     );
     thumbnails.forEach((canvas) => observer.observe(canvas));
     return () => {
@@ -153,7 +153,7 @@ export const Styles = memo(function Styles({
   );
 });
 
-function StackLayer({
+const StackLayer = memo(function StackLayer({
   style,
   format,
   assets,
@@ -177,11 +177,11 @@ function StackLayer({
     };
   }, [style, format, assets]);
   return <canvas ref={ref} width={324} height={formats[format].height * 0.3} aria-hidden="true" />;
-}
+});
 
 export type Result = { model: Model; file?: File; error?: string; retry?: boolean };
 
-export function CardPreview({
+export const CardPreview = memo(function CardPreview({
   model,
   art,
   previewArt,
@@ -248,7 +248,7 @@ export function CardPreview({
         };
       }
       try {
-        renderCard(canvas, model, assets, displayArt);
+        renderCard(canvas, model, assets, displayArt, stack);
         previous.current = model;
         setDrawn(model);
         if (art) setFullDrawn(model);
@@ -309,7 +309,9 @@ export function CardPreview({
         );
       }
       // Only the full-resolution artwork can become an exported PNG.
-      if (!art) return;
+      if (!art || blankWish(model)) return;
+      const editing = prev && !switched && (model.draft !== prev.draft || model.sender !== prev.sender ||
+        model.recipient !== prev.recipient || model.textScale !== prev.textScale);
       cancelExport = preparePng(async () => {
         try {
           const file = await createFile(canvas);
@@ -317,7 +319,7 @@ export function CardPreview({
         } catch {
           if (active) report({ model, error: "Не удалось подготовить PNG.", retry: true });
         }
-      });
+      }, editing);
     });
     return () => {
       active = false;
@@ -378,9 +380,6 @@ export function CardPreview({
             </span>
           </button>
         )}
-        {!invalid && !loading && drawn === model && fullDrawn !== model && (
-          <span className="previewQuality" aria-live="polite">Готовим полное качество…</span>
-        )}
         {(invalid || loading) && (
           <div className="veil" aria-live={invalid ? undefined : "polite"} aria-hidden={!!invalid}>
             <Flake />
@@ -432,4 +431,4 @@ export function CardPreview({
       </dialog>
     </div>
   );
-}
+});

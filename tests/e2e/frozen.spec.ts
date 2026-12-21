@@ -77,7 +77,8 @@ test("lightweight preview is visible before full artwork and only full canvas ca
   await page.goto("/", { waitUntil: "domcontentloaded" });
   const save = page.getByRole("button", { name: "Сохранить открытку" });
   try {
-    await expect(page.locator(".previewQuality")).toBeVisible();
+    await expect(page.locator(".poster canvas")).toHaveAttribute("aria-hidden", "false");
+    await expect(page.locator(".previewQuality")).toHaveCount(0);
     await expect(page.locator(".veil")).toHaveCount(0);
     await expect(page.locator(".poster canvas")).toBeVisible();
     await expect(save).toBeDisabled();
@@ -85,7 +86,8 @@ test("lightweight preview is visible before full artwork and only full canvas ca
     await page.getByRole("button", { name: "Следующий стиль" }).click();
     await expect(page.locator(".caption")).toContainText("Университет");
     await page.getByRole("button", { name: "Предыдущий стиль" }).click();
-    await expect(page.locator(".previewQuality")).toBeVisible();
+    await expect(page.locator(".poster canvas")).toHaveAttribute("aria-hidden", "false");
+    await expect(page.locator(".previewQuality")).toHaveCount(0);
     await expect(save).toBeDisabled();
   } finally { release(); }
   await expect(save).toBeEnabled();

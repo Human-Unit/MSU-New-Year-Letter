@@ -46,3 +46,19 @@ test("a superseded or unmounted frame does not encode", async (t) => {
   t.mock.timers.tick(0);
   assert.deepEqual(started, ["settled"]);
 });
+
+test("continuous typing only encodes the last settled draft", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let time = 0;
+  const queue = createPngQueue(() => time);
+  const started = [];
+  for (let i = 0; i < 10; i++) {
+    queue(async () => { started.push(i); }, true);
+    time += 110;
+    t.mock.timers.tick(110);
+  }
+  t.mock.timers.tick(169);
+  assert.deepEqual(started, []);
+  t.mock.timers.tick(1);
+  assert.deepEqual(started, [9]);
+});

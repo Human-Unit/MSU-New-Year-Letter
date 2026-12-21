@@ -115,22 +115,6 @@
   }
 }
 
-/* The low-resolution preview never blocks the deck or becomes an export. */
-.previewQuality {
-  position: absolute;
-  left: 50%;
-  bottom: 12px;
-  transform: translateX(-50%);
-  z-index: 2;
-  pointer-events: none;
-  background: #f5f9ffeb;
-  color: #142374;
-  border-radius: 18px;
-  padding: 6px 10px;
-  font-size: 12px;
-  white-space: nowrap;
-  box-shadow: 0 2px 12px #102c6720;
-}
 
 /* A single welcome on first visible pixels; never wait for the full PNG. */
 .received .arrivalSnow {
