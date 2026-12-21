@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { canShare } from "../lib/cards/export";
-import { createShareLink, socialLinks } from "../lib/cards/link";
+import { shareCard } from "../lib/cards/share-card";
+import { socialLinks } from "../lib/cards/link";
 import { message, type Model } from "../lib/cards/model";
 import { Icon } from "./icons";
 
@@ -87,7 +88,7 @@ export function Actions({
                   file,
                   url: (studioLink
                     ? (original ? Promise.resolve(original) : studioLink())
-                    : createShareLink(model, location.origin, original)).catch(() => original ?? ""),
+                    : shareCard(model, location.origin, original)).catch(() => original ?? ""),
                 });
               setOpen(true);
             }}
@@ -115,6 +116,7 @@ export function Actions({
           model={model}
           file={file}
           studio={!!studioLink}
+          original={original}
           link={snapshot.url}
           download={download}
           close={() => setOpen(false)}
@@ -128,6 +130,7 @@ function ShareMenu({
   model,
   file,
   studio,
+  original,
   link,
   download,
   close,
@@ -135,6 +138,7 @@ function ShareMenu({
   model: Model;
   file: File;
   studio: boolean;
+  original?: string;
   link: Promise<string>;
   download: () => void;
   close: () => void;
@@ -204,7 +208,7 @@ function ShareMenu({
           {url === undefined
             ? "Готовим ссылку…"
             : url
-              ? "Открытку увидит каждый, у кого есть полная ссылка. В превью ссылки имён и личного текста нет."
+              ? (!original && url.startsWith(location.origin + "/s/") ? "Ссылка будет действовать 30 дней. " : "") + "Открытку увидит каждый, у кого есть полная ссылка. В превью ссылки имён и личного текста нет."
               : studio
                 ? "Для фото и больших композиций используй PNG. Если ссылка недоступна, сохрани изображение или отправь его через системное меню."
                 : "Не удалось создать ссылку. Открой сайт через HTTPS или отправь PNG."}

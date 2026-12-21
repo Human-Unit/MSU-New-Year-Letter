@@ -150,7 +150,7 @@
   }
 }
 @keyframes receiveCard {
-  from { opacity: .2; transform: translateY(16px) scale(.94); }
+  from { opacity: .2; transform: translateY(16px) scale(.90); }
   to { opacity: 1; transform: none; }
 }
 @keyframes welcomeSpark {
