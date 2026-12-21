@@ -4,6 +4,8 @@ import { greetings } from "./greetings.ts";
 import { loveGreetings } from "./love-v2.ts";
 import { greetings as v2Greetings } from "./greetings-v2.ts";
 
+import { compactCyrillicJson, readCyrillicJson, packSnapshot } from "./wire-text.ts";
+
 const presetTexts = [...v2Greetings.flatMap((group) => group.items), ...loveGreetings];
 
 // These identifiers are permanent wire-format values, not UI ordering.
@@ -50,16 +52,52 @@ const encoder = new TextEncoder();
 const aad = (design: string) => encoder.encode("fmgu-2027/1/" + design);
 
 // Possession of the complete link grants access. Never persist the key separately.
-export async function createLink(m: Model, origin: string) {
-  if (validate(m)) throw Error("invalid");
-  const design = designOf(m);
-  const preset = presetTexts.indexOf(message(m));
+function snapshotJson(m: Model, preset: number) {
   const fields: (string | number)[] = [!m.custom && preset >= 0 ? preset : message(m), m.recipient, m.sender];
   // Optional fourth field preserves the existing V2 layout for default cards.
   if (m.showCredit === false) fields.push(0);
   else while (fields.length > 1 && fields.at(-1) === "") fields.pop();
-  const snapshot = encoder.encode(JSON.stringify(fields));
-  return new URL("/c/" + compactCode(m) + "#v2." + (await sealCompact(design, snapshot)), origin).href;
+  return JSON.stringify(fields);
+}
+
+// Keep the original V2 writer available: existing links and callers stay compatible.
+export async function createLink(m: Model, origin: string) {
+  if (validate(m)) throw Error("invalid");
+  const json = snapshotJson(m, presetTexts.indexOf(message(m)));
+  const payload = await packSnapshot(encoder.encode(json));
+  return new URL("/c/" + compactCode(m) + "#v2." + await sealCompact(designOf(m), payload), origin).href;
+}
+
+// A public catalogue selection contains no custom message, recipient, or signature.
+// Anything personalized stays in the protected fragment; never use an external shortener.
+export async function createShareLink(m: Model, origin: string, original?: string) {
+  if (validate(m)) throw Error("invalid");
+  const preset = presetTexts.indexOf(message(m));
+  const url = new URL("/c/" + compactCode(m), origin);
+  if (!m.custom && preset >= 0 && !m.recipient && !m.sender && m.showCredit !== false) {
+    url.hash = "p" + preset.toString(36);
+    return url.href;
+  }
+  const json = snapshotJson(m, preset);
+  const utf8 = encoder.encode(json);
+  const cyrillic = compactCyrillicJson(json);
+  const [usual, alternate] = await Promise.all([
+    packSnapshot(utf8),
+    cyrillic && cyrillic.length < utf8.length ? packSnapshot(cyrillic) : undefined,
+  ]);
+  const useAlternate = alternate !== undefined && alternate.length < usual.length;
+  const payload = useAlternate ? alternate : usual;
+  url.hash = (useAlternate ? "v3." : "v2.") + await sealCompact(designOf(m), payload);
+  // On the recipient page, keep a shorter/equally short original link.
+  return original?.startsWith(url.origin + "/") && original.length <= url.href.length ? original : url.href;
+}
+
+function catalogueFields(hash: string) {
+  const match = /^#p([0-9a-z]{1,2})$/.exec(hash);
+  if (!match) throw Error("catalogue");
+  const n = parseInt(match[1], 36);
+  if (n.toString(36) !== match[1] || n >= presetTexts.length) throw Error("catalogue");
+  return [presetTexts[n], "", "", false];
 }
 export async function seal(design: string, snapshot: Uint8Array<ArrayBuffer>) {
   if (snapshot.length > 8192) throw Error("size");
@@ -83,6 +121,8 @@ export async function openLink(design: string, hash: string): Promise<Model> {
   if (!settings) throw Error("link");
   const fields = hash.startsWith("#v1.") ? await unseal(design, hash.slice(4))
     : hash.startsWith("#v2.") ? await openCompact(design, hash.slice(4))
+    : hash.startsWith("#v3.") ? await openCompact(design, hash.slice(4), true)
+    : hash.startsWith("#p") ? catalogueFields(hash)
     : null;
   if (!Array.isArray(fields) || (fields.length !== 4 && fields.length !== 5)) throw Error("fields");
   const [text, recipient, sender, custom, showCredit = true] = fields;
@@ -113,32 +153,17 @@ export async function openLink(design: string, hash: string): Promise<Model> {
 
 // V2 keeps a 128-bit random AES key in the fragment, plus a fresh 96-bit IV.
 const aad2 = (design: string) => encoder.encode("fmgu-2027/2/" + design);
-async function sealCompact(design: string, snapshot: Uint8Array<ArrayBuffer>) {
-  if (snapshot.length > 8192) throw Error("size");
+async function sealCompact(design: string, payload: Uint8Array<ArrayBuffer>) {
   const raw = crypto.getRandomValues(new Uint8Array(16));
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const key = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt"]);
-  // Compress custom text only when this actually saves bytes, with a raw fallback.
-  let body = snapshot;
-  let flag = 0;
-  if (snapshot.length >= 80 && typeof CompressionStream !== "undefined") {
-    try {
-      const compressed = new Uint8Array(await new Response(
-        new Blob([snapshot]).stream().pipeThrough(new CompressionStream("deflate"))
-      ).arrayBuffer());
-      if (compressed.length < snapshot.length) { body = compressed; flag = 1; }
-    } catch { /* Older browsers can still produce uncompressed V2 links. */ }
-  }
-  const payload = new Uint8Array(body.length + 1);
-  payload[0] = flag;
-  payload.set(body, 1);
   const data = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: aad2(design) }, key, payload);
   const bytes = new Uint8Array(28 + data.byteLength);
   bytes.set(raw); bytes.set(iv, 16); bytes.set(new Uint8Array(data), 28);
   return encode(bytes);
 }
 
-async function openCompact(design: string, token: string) {
+async function openCompact(design: string, token: string, cyrillic = false) {
   if (!/^[A-Za-z0-9_-]{62,12000}$/.test(token)) throw Error("link");
   const bytes = Uint8Array.from(atob(token.replaceAll("-", "+").replaceAll("_", "/")), (c) => c.charCodeAt(0));
   if (encode(bytes) !== token || bytes.length < 46) throw Error("encoding");
@@ -165,7 +190,9 @@ async function openCompact(design: string, token: string) {
     for (const chunk of chunks) { body.set(chunk, offset); offset += chunk.length; }
   } else if (payload[0] !== 0) throw Error("version");
   if (body.length > 8192) throw Error("size");
-  const fields: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(body));
+  const json = cyrillic ? readCyrillicJson(body) : new TextDecoder("utf-8", { fatal: true }).decode(body);
+  const fields: unknown = JSON.parse(json);
+  if (cyrillic && encoder.encode(JSON.stringify(fields)).length > 8192) throw Error("size");
   if (!Array.isArray(fields) || fields.length < 1 || fields.length > 4) throw Error("fields");
   const [value, recipient = "", sender = "", hidden] = fields;
   if (fields.length === 4 && hidden !== 0) throw Error("fields");

@@ -245,7 +245,7 @@ test("sharing current PNG, cancellation, rejection and unsupported file", async 
   await button(page, "Закрыть").click();
   await button(page, "Поделиться").click();
   await button(page, "Системное меню (ссылка)").click();
-  await expect(page.locator("body")).toHaveAttribute("data-sent-url", /#v2\./);
+  await expect(page.locator("body")).toHaveAttribute("data-sent-url", /#v[23]\./);
 });
 
 test("null blob and exceptions can be retried", async ({ page }) => {
@@ -435,7 +435,8 @@ test("private link, social destinations, clipboard, fresh device and damaged fra
   await button(page, "Поделиться").click();
   await button(page, "Скопировать ссылку").click();
   const url = (await page.locator("body").getAttribute("data-clip"))!;
-  expect(url).toContain("/c/12#v2.");
+  expect(new URL(url).pathname).toBe("/c/12");
+  expect(new URL(url).hash).toMatch(/^#v[23]\./);
   expect(decodeURIComponent(url)).not.toContain(name);
   for (const [network, host, param] of [
     ["Telegram", "t.me", "url"],
@@ -506,7 +507,7 @@ test("manual copy when clipboard denied", async ({ page }) => {
   await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { value: undefined }));
   await button(page, "Поделиться").click();
   await button(page, "Скопировать ссылку").click();
-  await expect(page.getByLabel("Для копирования")).toHaveValue(/#v2\./);
+  await expect(page.getByLabel("Для копирования")).toHaveValue(/\/c\/[0-9a-f][0-2]#p[0-9a-z]{1,2}$/);
 });
 test("public Open Graph images have the required dimensions for every design", async ({
   request,
@@ -713,7 +714,8 @@ for (const [id, code] of [["cocoa", "e0"], ["diploma", "f0"]]) {
     await button(page, "Поделиться").click();
     await button(page, "Скопировать ссылку").click();
     const url = (await page.locator("body").getAttribute("data-clip"))!;
-    expect(url).toContain("/c/" + code + "#v2.");
+    expect(new URL(url).pathname).toBe("/c/" + code);
+    expect(new URL(url).hash).toMatch(/^#v[23]\./);
     const receiver = await browser.newPage({ viewport: { width: 375, height: 812 }, hasTouch: true });
     try {
       await receiver.goto(url);
