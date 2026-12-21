@@ -1,0 +1,48 @@
+@media (max-width:759px) {
+  .studio.flow .workspace {
+    display:block; position:relative; min-height:0; overflow:auto; overflow-anchor:none;
+    scrollbar-width:none; scroll-padding-block:calc(var(--mini, 160px) + 68px) var(--dock, 72px);
+  }
+  .studio.flow .artboard {
+    height:var(--large, 66dvh); position:sticky; top:calc(var(--mini) - var(--large));
+    z-index:2; grid-template-rows:minmax(0,1fr) 34px;
+  }
+  .studio.flow .deck .stage {
+    scale:var(--zoom,1); transform-origin:center bottom;
+  }
+  .studio.flow .deck .expand span {
+    scale:calc(1 / max(.25, var(--zoom,1)));
+    transform-origin:center;
+  }
+  .studio.flow .deck .turn { top:calc(100% - 50% * var(--zoom,1)); }
+  .studio.flow .inspector { display:contents; }
+  .studio.flow .inspector:after { display:none; }
+  .studio.flow .tools {
+    position:sticky;top:var(--mini);z-index:3;border-radius:20px 20px 0 0;
+    background:#eaf3fffa; margin-inline:5px;
+  }
+  .studio.flow #panel {
+    display:block; overflow:visible; clip-path:inset(var(--cut,0px) 0 0); background:#eef5fff5; margin-inline:5px;
+    padding-bottom:12px; height:auto;animation:none;
+  }
+  .studio.flow .dock { position:sticky;bottom:0;z-index:4;background:#ecf5fffa; }
+  .studio.flow .caption {align-self:center}
+  .studio.flow .workspace:has(.full[open]) { overflow:hidden; }
+  .studio.flow[data-typing] .tools svg {display:none}
+  @media (max-height:450px) {
+    .studio.flow .artboard {position:relative;top:auto}
+    .studio.flow .tools {top:0}
+  }
+}
+/* The scroll timeline keeps the poster in sync even between main-thread frames.
+   Browsers without timeline support use the measured --zoom above. */
+@supports (animation-timeline: scroll()) and (animation-range: 0px 100px) {
+  @media (max-width:759px) and (prefers-reduced-motion:no-preference) {
+    .studio.flow:not([data-still]) .deck .stage {
+      animation: compactPreview linear both;
+      animation-timeline: scroll(nearest block);
+      animation-range: 0px var(--distance);
+    }
+  }
+}
+@keyframes compactPreview { from { scale:1 } to { scale:var(--end-scale) } }

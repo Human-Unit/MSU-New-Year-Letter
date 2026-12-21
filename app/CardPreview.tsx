@@ -312,6 +312,7 @@ export const CardPreview = memo(function CardPreview({
       if (!art || blankWish(model)) return;
       const editing = prev && !switched && (model.draft !== prev.draft || model.sender !== prev.sender ||
         model.recipient !== prev.recipient || model.textScale !== prev.textScale);
+      // Let rapid carousel changes settle before encoding a discarded full-size PNG.
       cancelExport = preparePng(async () => {
         try {
           const file = await createFile(canvas);
@@ -319,7 +320,7 @@ export const CardPreview = memo(function CardPreview({
         } catch {
           if (active) report({ model, error: "Не удалось подготовить PNG.", retry: true });
         }
-      }, editing);
+      }, editing || (stack && switched));
     });
     return () => {
       active = false;

@@ -216,48 +216,27 @@ test("header actions fit without crossing the title or the viewport", async ({ p
   await expect(page.getByRole("button", { name: "Сбросить открытку" })).toBeVisible();
 });
 
-test("mobile settings move with the card, reverse and respect reduced motion", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "no-preference" });
+test("native mobile scrolling shrinks the card without re-encoding it", async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
   await page.goto("/");
-  await expect(page.locator(".primary")).toBeEnabled();
-  const sheet = page.locator(".inspector");
-  const text = page.getByRole("button", { name: "Текст", exact: true });
-  const sizes = () => sheet.evaluate(el => ({
-    panel: el.clientHeight,
-    card: document.querySelector(".deck .poster")!.clientHeight,
-  }));
-  const closed = await sizes();
-  await text.tap();
-  const middle = await sheet.evaluate(el => {
-    const motion = el.getAnimations().find(a =>
-      a instanceof CSSTransition && a.transitionProperty === "height");
-    if (!motion) throw Error("Missing sheet transition");
-    motion.pause();
-    motion.currentTime = Number(motion.effect!.getTiming().duration) / 2;
-    const frame = { panel: el.clientHeight, card: document.querySelector(".deck .poster")!.clientHeight };
-    motion.play();
-    return frame;
+  await page.waitForSelector(".primary:enabled");
+  await page.evaluate(() => {
+    const encode = HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob = function (...args) {
+      document.body.dataset.encoded = "yes";
+      encode.apply(this,args);
+    };
   });
-  // The caption and the deck also affect the available card height.
-  await page.evaluate(async () => {
-    const transitions = document.getAnimations().filter(a => a instanceof CSSTransition);
-    await Promise.allSettled(transitions.map(a => a.finished));
-  });
-  const opened = await sizes();
-  expect(middle.panel).toBeGreaterThan(closed.panel);
-  expect(middle.panel).toBeLessThan(opened.panel);
-  expect(middle.card).toBeLessThan(closed.card);
-  expect(middle.card).toBeGreaterThan(opened.card);
-  await expect(page.getByRole("button", { name: "Свой текст" })).toBeInViewport();
-
-  await text.tap();
-  await page.getByRole("button", { name: "Формат", exact: true }).dispatchEvent("click");
-  await expect(page.locator(".formats")).toBeInViewport();
-  await expect.poll(sizes).toEqual(opened);
-  await page.emulateMedia({ reducedMotion: "reduce" });
+  const card = page.locator(".poster canvas");
+  const tall = (await card.boundingBox())!.height;
+  const workspace = page.locator(".workspace");
+  await workspace.evaluate(e => e.scrollTo(0,180));
+  await expect.poll(async () => (await card.boundingBox())!.height).toBeLessThan(tall-40);
+  await page.getByRole("button",{name:"Подпись",exact:true}).click();
+  await expect(page.locator("#sender")).toBeInViewport();
+  await expect(page.locator(".primary")).toBeInViewport();
+  await page.emulateMedia({reducedMotion:"reduce"});
   await page.keyboard.press("Escape");
-  await expect(sheet.locator("#panel")).toBeHidden();
-  await text.tap();
-  expect(await sizes()).toEqual(opened);
-  expect(await sheet.evaluate(el => el.getAnimations().length)).toBe(0);
+  await expect.poll(async () => (await card.boundingBox())!.height).toBeCloseTo(tall,0);
+  expect(await page.locator("body").getAttribute("data-encoded")).toBeNull();
 });

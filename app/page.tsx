@@ -23,6 +23,7 @@ import { templates } from "../lib/cards/templates";
 import { Winter, Crystals } from "./Winter";
 import "./studio.css";
 import "./frozen.css";
+import "./scroll.css";
 
 const tools = [
   ["Стиль", "gallery"],
@@ -85,7 +86,7 @@ export default function Page() {
 
   const [effects, setEffects] = useState(true);
   const [tool, setTool] = useState(0);
-  const [open, setOpen] = useState(false);
+  const workspace = useRef<HTMLDivElement>(null);
   const studio = useRef<HTMLElement>(null);
   const deck = useRef<HTMLDivElement>(null);
   const confirm = useRef<HTMLDialogElement>(null);
@@ -99,7 +100,7 @@ export default function Page() {
     deck.style.removeProperty("--drag");
     deck.style.removeProperty("--tilt");
   }
-  const dragY = useRef(0);
+
   const swiped = useRef(false);
   const desktop = useSyncExternalStore(watchLayout, isDesktop, () => false);
   const [expanded, setExpanded] = useState(false);
@@ -121,10 +122,16 @@ export default function Page() {
     function swipe(event: WheelEvent) {
       if (event.ctrlKey || event.metaKey || start.current) return;
       const { deltaX, deltaY, deltaMode, timeStamp } = event;
-      if (Math.abs(deltaX) <= Math.abs(deltaY)) return;
+      if (Math.abs(deltaX) <= Math.abs(deltaY)) {
+        if (isDesktop() && !(event.target as Element).closest("dialog")) {
+          target.current = null;
+          panel.current!.scrollTop += deltaY * (deltaMode === 1 ? 16 : 1);
+        }
+        return;
+      }
       if (event.cancelable) event.preventDefault();
       // A trackpad continues emitting inertial events after the fingers lift.
-      if (timeStamp - last > 140) {
+      if (timeStamp - last > 220) {
         distance = 0;
         committed = false;
       }
@@ -141,16 +148,16 @@ export default function Page() {
     return () => element.removeEventListener("wheel", swipe);
   }, []);
 
-  const pendingSection = useRef(0);
   function navigate(index: number) {
-    if (!desktop && !open) {
-      pendingSection.current = index;
+    if (!desktop) {
+      const box = workspace.current!;
+      const section = panel.current!.children[index] as HTMLElement;
+      const top = Math.min(box.scrollHeight - box.clientHeight,
+        section.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop -
+        parseFloat(box.style.getPropertyValue("--mini")) - box.querySelector(".tools")!.clientHeight);
+      target.current = { top, reached: false };
       setTool(index);
-      setOpen(true);
-      return;
-    }
-    if (!desktop && tool === index) {
-      collapse();
+      box.scrollTo({ top, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
       return;
     }
     if (index === 0 && model.style >= 6) setExpanded(true);
@@ -170,52 +177,65 @@ export default function Page() {
   }
 
   useLayoutEffect(() => {
-    if (open && !desktop) scrollSection(pendingSection.current);
-  }, [open, desktop]);
-
-  // Keep horizontal gestures for the cards. A vertical swipe over the preview
-  // opens the same scrollable settings as the toolbar, without hijacking zoom.
-  const scrollSettings = useEffectEvent((delta: number) => {
-    if (!desktop && !open) {
-      if (delta > 0) navigate(0);
-      return;
-    }
-    interruptScroll();
-    const box = panel.current!;
-    if (delta < 0 && box.scrollTop <= 0 && !desktop) collapse();
-    else box.scrollTop += delta;
-  });
-  useEffect(() => {
+    if (desktop) return;
+    const box = workspace.current!;
     const board = deck.current!.parentElement!;
-    let point: Touch | undefined;
-    function begin(e: TouchEvent) {
-      point = e.touches.length === 1 && !(e.target as Element).closest("dialog") ? e.touches[0] : undefined;
+    const tools = box.querySelector<HTMLElement>(".tools")!;
+    const dock = box.querySelector<HTMLElement>(".dock")!;
+    const sections = Array.from(panel.current!.children);
+    let frame = 0, distance = 1, ratio = 1, last = -1;
+    let positions: number[] = [];
+    function update() {
+      frame = 0;
+      const y = box.scrollTop;
+      const atEnd = y >= box.scrollHeight - box.clientHeight - 1;
+      const progress = Math.min(1, Math.max(0, y / distance));
+      panel.current!.style.setProperty("--cut", Math.max(0, y - distance) + "px");
+      board.style.setProperty("--zoom", String(1 - progress * (1 - ratio)));
+      if (target.current) {
+        if (Math.abs(y - target.current.top) < 1) target.current.reached = true;
+        else if (!target.current.reached) return;
+        else target.current = null;
+        last = -1;
+        if (target.current) return;
+      }
+      const index = atEnd ? 3 :
+        Math.max(0, positions.filter(top => top <= y + 12).length - 1);
+      if (index !== last) { last = index; setTool(index); }
     }
-    function finish(e: TouchEvent) {
-      const end = e.changedTouches[0];
-      if (!point || !end || e.touches.length || point.identifier !== end.identifier) return;
-      const dy = point.clientY - end.clientY;
-      if (Math.abs(dy) > Math.max(32, Math.abs(end.clientX - point.clientX) * 1.4))
-        scrollSettings(dy);
-      point = undefined;
+    function sync() {
+      if (!frame) frame = requestAnimationFrame(update);
     }
-    function wheel(e: WheelEvent) {
-      if (e.ctrlKey || e.metaKey || (e.target as Element).closest("dialog") ||
-          Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
-      scrollSettings(e.deltaY * (e.deltaMode === 1 ? 16 : 1));
+    function measure() {
+      const available = box.clientHeight - tools.offsetHeight - dock.offsetHeight;
+      const height = Math.max(110, available);
+      const mini = innerHeight <= 450 ? 0 : Math.max(0, Math.min(196, Math.round(available * .36)));
+      distance = height - mini;
+      ratio = Math.max(0, (mini - 34) / Math.max(1, height - 34));
+      board.style.setProperty("--end-scale", String(ratio));
+      board.style.setProperty("--distance", distance + "px");
+      box.style.setProperty("--large", height + "px");
+      box.style.setProperty("--mini", mini + "px");
+      box.style.setProperty("--dock", dock.offsetHeight + "px");
+      const offset = box.getBoundingClientRect().top + mini + tools.offsetHeight - box.scrollTop;
+      positions = sections.map(s => s.getBoundingClientRect().top - offset);
+      sync();
     }
-    board.addEventListener("touchstart", begin, { passive: true });
-    board.addEventListener("touchend", finish, { passive: true });
-    board.addEventListener("wheel", wheel, { passive: true });
+    const observer = new ResizeObserver(measure);
+    [box, dock, tools, ...sections].forEach(el => observer.observe(el));
+    measure();
+    box.addEventListener("scroll", sync, { passive: true });
     return () => {
-      board.removeEventListener("touchstart", begin);
-      board.removeEventListener("touchend", finish);
-      board.removeEventListener("wheel", wheel);
+      observer.disconnect();
+      box.removeEventListener("scroll", sync);
+      cancelAnimationFrame(frame);
+      box.scrollTop = 0;
+      target.current = null;
     };
-  }, []);
+  }, [desktop]);
 
   function trackScroll() {
-    if (!desktop && !open) return;
+    if (!desktop) return;
     const box = panel.current!;
     // Two anchors can share the same bottom edge. Keep the requested one
     // until a manual scroll actually leaves that position.
@@ -261,7 +281,7 @@ export default function Page() {
   }, [model.style, desktop, tool]);
 
   function collapse() {
-    setOpen(false);
+    workspace.current?.scrollTo({ top: 0 });
     studio.current?.removeAttribute("data-typing");
     studio.current
       ?.querySelectorAll<HTMLButtonElement>(".tools button")
@@ -291,16 +311,6 @@ export default function Page() {
     function sync() {
       if (!viewportFrame) viewportFrame = requestAnimationFrame(updateViewport);
     }
-    const surfaces = studio.current!.querySelectorAll<HTMLElement>(".handle");
-    function stopFling(event: TouchEvent) {
-      if (
-        event.cancelable &&
-        event.touches.length === 1 &&
-        !(event.target as Element).closest("dialog")
-      )
-        event.preventDefault();
-    }
-    surfaces.forEach((el) => el.addEventListener("touchmove", stopFling, { passive: false }));
     sync();
     viewport.addEventListener("resize", sync);
     viewport.addEventListener("scroll", sync);
@@ -310,7 +320,6 @@ export default function Page() {
       viewport.removeEventListener("resize", sync);
       viewport.removeEventListener("scroll", sync);
       document.removeEventListener("focusin", sync);
-      surfaces.forEach((el) => el.removeEventListener("touchmove", stopFling));
     };
   }, []);
 
@@ -318,10 +327,10 @@ export default function Page() {
     <main
       ref={studio}
       data-still={!effects || undefined}
-      className={"studio" + (open ? " editing" : "")}
+      className={desktop ? "studio" : "studio editing flow"}
       onKeyDown={(e) => {
         if (e.target instanceof Element && e.target.closest("dialog,[popover]")) return;
-        if (e.key === "Escape" && open) collapse();
+        if (e.key === "Escape" && !desktop) collapse();
       }}
     >
       {model === initial && <InitialRequests />}
@@ -370,7 +379,7 @@ export default function Page() {
       </header>
 
       <Winter effects={effects} />
-      <div className="workspace">
+      <div className="workspace" ref={workspace} onPointerDown={interruptScroll} onWheel={interruptScroll}>
         <div className="artboard">
           <div
             className="deck"
@@ -484,41 +493,18 @@ export default function Page() {
           </div>
         </div>
         <aside className="inspector" aria-label="Настройки открытки">
-          <button
-            className="handle"
-            aria-label="Свернуть панель"
-            onPointerDown={(e) => {
-              dragY.current = e.clientY;
-              e.currentTarget.setPointerCapture(e.pointerId);
-            }}
-            onPointerMove={(e) => {
-              if (e.currentTarget.hasPointerCapture(e.pointerId))
-                e.currentTarget.parentElement!.style.setProperty(
-                  "--pull",
-                  Math.max(0, e.clientY - dragY.current) + "px",
-                );
-            }}
-            onLostPointerCapture={(e) =>
-              e.currentTarget.parentElement!.style.removeProperty("--pull")
-            }
-            onPointerUp={(e) => {
-              if (e.clientY - dragY.current > 36) collapse();
-            }}
-            onClick={collapse}
-          >
-            <span />
-          </button>
+
           <div
             className="tools"
-            data-active={desktop || open ? tool : undefined}
+            data-active={tool}
             role="group"
             aria-label="Инструменты"
           >
             {tools.map(([name, icon], i) => (
               <button
                 key={icon}
-                aria-controls={desktop ? "section-" + i : "panel"}
-                aria-pressed={(desktop || open) && tool === i}
+                aria-controls={"section-" + i}
+                aria-pressed={tool === i}
                 onClick={() => navigate(i)}
               >
                 <Icon name={icon} />
@@ -543,7 +529,7 @@ export default function Page() {
               <Styles
                 format={model.format}
                 selected={model.style}
-                assets={desktop || open ? assets : undefined}
+                assets={assets}
                 choose={choose}
                 desktop={desktop}
               />

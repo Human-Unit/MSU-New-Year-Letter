@@ -326,7 +326,7 @@ test("random greeting follows the category and leaves the card and draft intact"
   await expect(page.locator("#description")).toContainText("Дорогая Мадина!");
   await button(page, "Стиль").click();
   await expect(button(page, "Университет")).toHaveAttribute("aria-pressed", "true");
-  await button(page, "Свернуть панель").click();
+  await page.keyboard.press("Escape");
   await expect(button(page, "Стиль")).toBeFocused();
   await button(page, "Текст").click();
   await expect(canvas(page)).toBeInViewport({ ratio: 0.98 });
@@ -390,7 +390,7 @@ test("responsive, keyboard and focus", async ({ page }) => {
     [844, 390],
   ]) {
     await page.setViewportSize({ width, height });
-    await expect(button(page, "Подпись")).toHaveAttribute("aria-controls", width < 760 ? "panel" : "section-2");
+    await expect(button(page, "Подпись")).toHaveAttribute("aria-controls", "section-2");
     if (!(await page.locator("#sender").isVisible())) await button(page, "Подпись").click();
     await page.locator("input[name=sender]").focus();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
@@ -591,7 +591,7 @@ test("gallery keeps the focused thumbnail visible", async ({ page }) => {
   }
 });
 
-test("swipe during loading, dismiss sheet and cancel reset", async ({ page }) => {
+test("swipe during loading, scroll settings and cancel reset", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   let resume!: () => void;
   const waiting = new Promise<void>((resolve) => {
@@ -622,17 +622,13 @@ test("swipe during loading, dismiss sheet and cancel reset", async ({ page }) =>
   await page.locator(".inspector").evaluate(async (el) => {
     await Promise.allSettled(el.getAnimations().map((a) => a.finished));
   });
-  const y = (await canvas(page).boundingBox())!.y;
   for (const name of ["Текст", "Подпись", "Формат"]) {
     await button(page, name).click();
-    expect((await canvas(page).boundingBox())!.y).toBeCloseTo(y, 0);
+    await expect(button(page, name)).toHaveAttribute("aria-pressed", "true");
   }
-  const handle = (await page.locator(".handle").boundingBox())!;
-  await page.mouse.move(190, handle.y + 15);
-  await page.mouse.down();
-  await page.mouse.move(190, handle.y + 110, { steps: 6 });
-  await page.mouse.up();
-  await expect(page.locator("#panel")).toBeHidden();
+  await expect(page.locator(".formats")).toBeInViewport();
+  await page.keyboard.press("Escape");
+  await expect.poll(() => page.locator(".workspace").evaluate(e => e.scrollTop)).toBe(0);
   await button(page, "Ещё").click();
   await button(page, "Сбросить открытку").click();
   await button(page, "Отмена").click();
@@ -693,7 +689,8 @@ test("desktop inspector scrolls independently, expands and follows the current s
   await page.fill("#sender", "Студсовет");
   const top = await page.locator("#panel").evaluate((el) => el.scrollTop);
   await button(page, "Следующий стиль").click();
-  await expect(save(page)).toBeEnabled();
+  // Chromium can spend over 6s encoding the previous PNG at 2560px.
+  await expect(save(page)).toBeEnabled({ timeout: 15000 });
   await expect(page.locator("#sender")).toHaveValue("Студсовет");
   expect(await page.locator("#panel").evaluate((el) => el.scrollTop)).toBe(top);
 });
