@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { parseDesign } from "../../../lib/cards/link";
 import { formats } from "../../../lib/cards/model";
 
-// Only the 21 public, neutral combinations exist on disk.
+// Only neutral catalogue combinations exist on disk.
 export async function GET(_request: Request, { params }: { params: Promise<{ design: string }> }) {
   const { design } = await params;
   const settings = parseDesign(design);

@@ -74,6 +74,10 @@ export function compose(c: Pen, style: Style, assets: Assets, art: Artwork, h: n
     c.drawImage(art.paper, 0, 0, 1080, (1080 * art.paper.height) / art.paper.width);
     c.globalAlpha = 1;
   }
+  if (style.id === "cocoa" || style.id === "festive" || style.id === "postcard") {
+    c.fillStyle = "rgba(193, 19, 22, 0.035)";
+    c.fillRect(0, 0, 1080, h);
+  }
   const brand = (dark = false) => {
     c.save();
     const mark = dark || style.id === "winter" ? assets.light : assets.blue;
@@ -102,7 +106,8 @@ export function compose(c: Pen, style: Style, assets: Assets, art: Artwork, h: n
       const end = h - (story ? 204 : square ? 101 : 133);
       const edge = end - Math.max(total + (story ? 64 : 40), story ? 390 : square ? 270 : 315);
       const span = edge - top;
-      const stacked = story && span > 856;
+      // Portrait cards retain their editorial stack even with a full message and both names.
+      const stacked = story;
       const size = Math.min(stacked ? 144 : 98, span / (stacked ? 6.8 : 4.45));
       const titleY = stacked ? top : top + (span - size * 3.76) / 2;
       const width = stacked ? 765 : 450;
@@ -124,7 +129,7 @@ export function compose(c: Pen, style: Style, assets: Assets, art: Artwork, h: n
       c.lineTo(0, edge);
       c.closePath();
       c.clip();
-      polygon(c, blue, 0, base - (stacked ? 140 : 40), 1080, band, 1080, edge, 0, edge);
+      polygon(c, diploma ? blue : red, 0, base - (stacked ? 140 : 40), 1080, band, 1080, edge, 0, edge);
       star(c, stacked ? 979 : 1028, band + 66, 19, white);
       const height = side / ratio;
       image(style.id, center, base - height / 2 + 10, side, height);
@@ -169,7 +174,7 @@ export function compose(c: Pen, style: Style, assets: Assets, art: Artwork, h: n
       }
       star(c, stacked ? 904 : 564, stacked ? 362 : top, story ? 31 : 17, red);
       polygon(c, ink, 0, h - 72, 324, h, 0, h);
-      polygon(c, blue, 0, h, 1080, end + 10, 1080, h);
+      polygon(c, diploma ? blue : red, 0, h, 1080, end + 10, 1080, h);
       star(c, 168, h - 46, 34, red);
       c.save();
       c.translate(902, h - (story ? 64 : 36));

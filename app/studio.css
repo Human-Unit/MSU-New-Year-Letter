@@ -54,50 +54,6 @@ body:has(.studio) {
 #extra button:focus-visible {
   outline-color: var(--blue);
 }
-.headerSnow {
-  flex: 1;
-  height: 50px;
-  position: relative;
-  pointer-events: none;
-  background: radial-gradient(circle, #ffffffbf 1px, transparent 1.6px) 0 5px / 89px 37px;
-}
-.headerSnow::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(circle, white 1px, transparent 1.5px) 0 -14px / 153px 53px;
-}
-.headerSnow svg {
-  position: absolute;
-  width: 28px;
-  left: 18%;
-  top: 6px;
-  opacity: 0.58;
-  rotate: 15deg;
-  stroke-width: 4;
-}
-.headerSnow svg:nth-child(2) {
-  left: 50%;
-  top: 23px;
-  width: 18px;
-  opacity: 0.78;
-}
-.headerSnow svg:last-child {
-  left: 80%;
-  width: 37px;
-  opacity: 0.32;
-  rotate: -14deg;
-}
-@media (max-width: 1100px) {
-  .headerSnow svg:last-child {
-    display: none;
-  }
-}
-@media (max-width: 759px) {
-  .headerSnow {
-    display: none;
-  }
-}
 .studio .festoon {
   position: static;
   width: 64px;
@@ -1173,78 +1129,8 @@ body:has(.studio) {
     display: none;
   }
 }
-.createOwn {
-  position: absolute;
-  z-index: 2;
-  top: calc(env(safe-area-inset-top) + 18px);
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 10px 18px;
-  color: var(--blue);
-  background: white;
-  border-radius: 24px;
-  text-decoration: none;
-  font-weight: 650;
-  white-space: nowrap;
-}
-.createOwn:focus-visible {
-  outline-color: white;
-}
-.studio[data-typing] .createOwn {
-  display: none;
-}
-@media (max-width: 1199px) {
-  .studio .council {
-    display: none;
-  }
-  .createOwn {
-    left: 60%;
-  }
-}
-@media (max-width: 759px) {
-  .studio .festoon,
-  .studio .headerSnow {
-    display: none;
-  }
-  .createOwn {
-    top: calc(env(safe-area-inset-top) + 10px);
-    left: auto;
-    right: calc(var(--pad) + 48px);
-    transform: none;
-    font-size: 14px;
-    padding: 10px 13px;
-  }
-  .studio h1 {
-    font-size: 18px;
-  }
-}
-@media (max-width: 475px) {
-  .studio h1 {
-    font-size: 0;
-  }
-  .studio h1:after {
-    content: "Открытки";
-    font-size: 16px;
-  }
-}
-@media (max-height: 520px) and (max-width: 759px) {
-  .createOwn {
-    top: calc(env(safe-area-inset-top) + 2px);
-  }
-}
-@media (max-width: 370px) {
-  .createOwn {
-    font-size: 12px;
-    padding-inline: 9px;
-  }
-  .studio h1:after {
-    font-size: 14px;
-  }
-}
-@media (min-width: 760px) and (max-width: 899px) {
-  .studio .festoon {
-    display: none;
-  }
+@media (max-width: 899px) {
+  .studio .festoon { display: none; }
 }
 
 .creditToggle {

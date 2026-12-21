@@ -12,7 +12,7 @@ import {
 import Link from "next/link";
 import { preload } from "react-dom";
 import { useAssets } from "./useAssets";
-import { initial, formats, type Format, randomGreeting, type Model } from "../lib/cards/model";
+import { initial, formats, type Format, randomGreeting, selectStyle, type Model } from "../lib/cards/model";
 import { greetings } from "../lib/cards/greetings";
 import { count } from "../lib/cards/text-layout";
 import { CardPreview, Styles, type Result } from "./CardPreview";
@@ -20,7 +20,7 @@ import { Actions } from "./Actions";
 import { Festoon, Icon } from "./icons";
 
 import { templates } from "../lib/cards/templates";
-import { Winter, Crystals, HeaderSnow } from "./Winter";
+import { Winter, Crystals } from "./Winter";
 import "./studio.css";
 import "./frozen.css";
 
@@ -39,25 +39,42 @@ function watchLayout(listener: () => void) {
 }
 const isDesktop = () => matchMedia(desktopQuery).matches;
 
-let modeDraft: Model | undefined;
-export default function Page() {
-  const [model, setModel] = useState(() => modeDraft ?? initial);
-  // Begin critical requests before hydration on the main editor route.
+// Start the selected artwork before hydration, never the entire carousel.
+function InitialRequests() {
+  preload("/first-card.webp", { as: "image", fetchPriority: "high" });
   preload("/fonts/nt-somic.woff2", { as: "font", type: "font/woff2", crossOrigin: "anonymous" });
-  for (const part of templates[model.style].parts)
+  for (const part of templates[initial.style].parts)
     preload("/assets/small/" + part + ".webp", { as: "image", fetchPriority: "high" });
   preload("/brand/emblem-blue.webp", { as: "image", fetchPriority: "high" });
   preload("/brand/emblem-light.webp", { as: "image", fetchPriority: "high" });
+  for (const part of templates[initial.style].parts)
+    preload("/assets/" + part + ".webp", { as: "image", fetchPriority: "low" });
+  return null;
+}
+
+let modeDraft: Model | undefined;
+let modeDraftFollowsTheme = true;
+export default function Page() {
+  const [model, setModel] = useState(() => modeDraft ?? initial);
+  // Never replace a deliberate preset selection or manually written message.
+  const followTheme = useRef(modeDraftFollowsTheme);
   const { assets, failed, reload, art, previewArt, artFailed, retryArt } = useAssets(model.style, true);
   const [result, report] = useState<Result>();
   const current = result?.model === model ? result : undefined;
   const patch = useCallback(
-    (change: Partial<Model>) => setModel((prev) =>
-      (Object.keys(change) as (keyof Model)[]).every((key) => prev[key] === change[key])
-        ? prev : { ...prev, ...change }),
+    (change: Partial<Model>) => {
+      if ("category" in change || "choice" in change || change.custom === true || "draft" in change)
+        followTheme.current = false;
+      setModel((prev) =>
+        (Object.keys(change) as (keyof Model)[]).every((key) => prev[key] === change[key])
+          ? prev : { ...prev, ...change });
+    },
     [],
   );
-  const choose = useCallback((style: number) => patch({ style }), [patch]);
+  const choose = useCallback((style: number) => {
+    const follow = followTheme.current;
+    setModel((prev) => selectStyle(prev, style, follow));
+  }, []);
   const items = greetings[model.category].items;
   const move = (by: number) => patch({ choice: (model.choice + items.length + by) % items.length });
   const error = failed
@@ -91,7 +108,8 @@ export default function Page() {
   const step = (by: number) => {
     const next = (model.style + templates.length + by) % templates.length;
     if (desktop && tool === 0 && next >= 6) setExpanded(true);
-    setModel((prev) => ({ ...prev, style: (prev.style + templates.length + by) % templates.length }));
+    const follow = followTheme.current;
+    setModel((prev) => selectStyle(prev, (prev.style + templates.length + by) % templates.length, follow));
   };
 
   const wheelStep = useEffectEvent(step);
@@ -254,15 +272,30 @@ export default function Page() {
         if (e.key === "Escape" && open) collapse();
       }}
     >
+      {model === initial && <InitialRequests />}
       <header>
         <div className="brand">
-          <span className="logo" role="img" aria-label="Студенческий совет ФМГУ" />
-          <h1>Новогодние открытки</h1>
+          <span className="logo" aria-hidden="true" />
+          <div className="wordmark">
+            <h1><span>Новогодние </span>открытки</h1>
+            <span className="byline"><span>Студенческий совет </span>ФМГУ</span>
+          </div>
         </div>
-        <HeaderSnow />
         <div className="season">
-          <span className="council">Студенческий совет ФМГУ</span>
           <Festoon />
+          <Link
+            className="createOwn"
+            aria-label="Создать свою открытку"
+            prefetch={false}
+            href="/studio"
+            onNavigate={() => {
+              modeDraft = model;
+              modeDraftFollowsTheme = followTheme.current;
+            }}
+          >
+            <Icon name="compose" />
+            <span>Создать<span className="ownSuffix"> свою</span></span>
+          </Link>
           <button aria-label="Ещё" popoverTarget="extra">
             <Icon name="more" />
           </button>
@@ -462,7 +495,7 @@ export default function Page() {
                 <Styles
                   format={model.format}
                   selected={model.style}
-                  assets={assets}
+                  assets={desktop || open ? assets : undefined}
                   choose={choose}
                   desktop={desktop}
                 />
@@ -653,16 +686,6 @@ export default function Page() {
           compact
         />
       </div>
-      <Link
-        className="createOwn"
-        prefetch={false}
-        href="/studio"
-        onNavigate={() => {
-          modeDraft = model;
-        }}
-      >
-        ＋ Создать свою
-      </Link>
       <dialog className="confirmation" ref={confirm} aria-labelledby="reset-title">
         <h2 id="reset-title">Сбросить открытку?</h2>
         <p>Выбранный стиль, формат, текст и подпись вернутся к исходным значениям.</p>
@@ -670,6 +693,7 @@ export default function Page() {
           <button>Отмена</button>
           <button
             onClick={() => {
+              followTheme.current = true;
               setModel({ ...initial });
               setTool(0);
               setExpanded(false);

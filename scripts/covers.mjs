@@ -1,17 +1,23 @@
 // Run against the local production build. Never take input from a visitor or a shared card.
 import { chromium } from "playwright";
-import { writeFile, mkdir } from "node:fs/promises";
+import sharp from "sharp";
+import { mkdir } from "node:fs/promises";
 import { templates } from "../lib/cards/templates.ts";
 import { formats } from "../lib/cards/model.ts";
 
 await mkdir("covers", { recursive: true });
 const browser = await chromium.launch();
 try {
-  const p = await browser.newPage();
+  const p = await browser.newPage({ reducedMotion: "reduce" });
   await p.goto("http://127.0.0.1:3027");
   await p.waitForSelector(".primary:enabled");
   async function save(id, src) {
-    await writeFile("covers/" + id + ".png", Buffer.from(src.split(",")[1], "base64"));
+    const pixels = Buffer.from(src.split(",")[1], "base64");
+    // Public catalogue previews only. Downloads always come from the full canvas.
+    if (id === "cobalt-stories")
+      await sharp(pixels).webp({ quality: 86 }).toFile("public/first-card.webp");
+    await sharp(pixels).removeAlpha().png({ palette: true, colours: 256, dither: 0.25 })
+      .toFile("covers/" + id + ".png");
   }
   await save(
     "greeting",

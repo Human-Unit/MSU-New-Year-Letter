@@ -743,3 +743,21 @@ test("council credit switch keeps personal signature and export", async ({ page 
   await toggle.click();
   await expect(page.locator("#description")).toContainText("Создано в конструкторе");
 });
+
+test("themed presets follow styles until the visitor chooses a wish", async ({ page }) => {
+  const desc = page.locator("#description");
+  await button(page, "Предыдущий стиль").click();
+  await expect(desc).toContainText(greetings[0].items[0]);
+  await button(page, "Предыдущий стиль").click();
+  await expect(desc).toContainText(greetings[6].items[0]);
+  await button(page, "Текст").click();
+  await button(page, "Следующее пожелание").click();
+  await expect(desc).toContainText(greetings[6].items[1]);
+  await button(page, "Следующий стиль").click();
+  await expect(desc).toContainText(greetings[6].items[1]);
+  await button(page, "Свой текст").click();
+  await page.fill("textarea", "Личное пожелание");
+  await button(page, "Предыдущий стиль").click();
+  await expect(desc).toContainText("Личное пожелание");
+  await expect(save(page)).toBeEnabled();
+});
