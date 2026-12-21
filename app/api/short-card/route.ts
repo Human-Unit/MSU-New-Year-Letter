@@ -1,3 +1,4 @@
+import { maxRequestBytes } from "../../../lib/cards/link-limits.ts";
 import { shortBucket } from "../../../lib/cards/short-bucket.ts";
 import { randomBytes } from "node:crypto";
 import { shortParts } from "../../../lib/cards/short-parts.ts";
@@ -19,7 +20,7 @@ export async function POST(request: Request) {
   const bucket = shortBucket(request.headers, config.rateSecret);
   if (!bucket) return respond({ error: "unavailable" }, 503);
   const length = request.headers.get("content-length");
-  if (length && (!/^\d+$/.test(length) || Number(length) > 2300)) return respond({ error: "size" }, 413);
+  if (length && (!/^\d+$/.test(length) || Number(length) > maxRequestBytes)) return respond({ error: "size" }, 413);
   const reader = request.body?.getReader();
   if (!reader) return respond({ error: "invalid" }, 400);
   let body = "", bytes = 0;
@@ -32,7 +33,7 @@ export async function POST(request: Request) {
       const chunk = await reader.read();
       if (chunk.done) break;
       bytes += chunk.value.byteLength;
-      if (bytes > 2300) { await reader.cancel(); return respond({ error: "size" }, 413); }
+      if (bytes > maxRequestBytes) { await reader.cancel(); return respond({ error: "size" }, 413); }
       body += decoder.decode(chunk.value, { stream: true });
     }
     if (timedOut) return respond({ error: "timeout" }, 408);

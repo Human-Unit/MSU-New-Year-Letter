@@ -1,5 +1,5 @@
 // Character encoding only: no network, persistence, or changes to the protection layer.
-const limit = 8192;
+import { rouletteBytes as limit } from "./link-limits.ts";
 const marker = 0xff; // Not a valid UTF-8 start byte, so V2 and V3 cannot be confused.
 let table: Map<string, number> | undefined;
 function characterTable() {

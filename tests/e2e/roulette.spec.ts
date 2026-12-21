@@ -89,3 +89,38 @@ test("mobile roulette with all styles, shared wish and short link", async ({ pag
   await expect(recipient.locator("#description")).toContainText(wish);
   await recipient.close();
 });
+
+test("long individual roulette shortens and restores the finale in a fresh context", async ({ page, browser, baseURL }) => {
+  const id = "test-ref-0123456";
+  const messages = Array.from({ length: 16 }, (_, i) => String(i).padStart(2, "0") + "Я".repeat(218));
+  await page.addInitScript(() => Object.defineProperty(window, "CompressionStream", { value: undefined }));
+  let record: { design: string; tail: string; version: string };
+  await page.route("**/api/short-card", route => {
+    record = route.request().postDataJSON();
+    return route.fulfill({ status: 201, json: { id } });
+  });
+  await page.goto("/");
+  await page.getByText("Рулетка", {exact:true}).click();
+  const modal = page.locator("dialog.roulette");
+  await modal.getByText("Для каждой").click();
+  for (const [i, text] of messages.entries()) {
+    await modal.locator(".rollPick").nth(i).click();
+    await modal.locator("textarea").fill(text);
+  }
+  await modal.getByText("Поделиться").click();
+  const telegram = page.locator('a[href*="t.me/"]').first();
+  await expect(telegram).toHaveAttribute("href", /test-ref-0123456/);
+  const url = new URL(new URL((await telegram.getAttribute("href"))!).searchParams.get("url")!);
+  expect(url.href.length).toBe(baseURL!.length + 44);
+  expect(record!.tail.length).toBeGreaterThan(2048);
+  expect(record!.tail).not.toContain(url.hash.slice(1));
+  const recipient = await browser.newPage({ viewport: {width:390, height:844} });
+  try {
+    await recipient.route("**/api/short-card/" + id, route => route.fulfill({ json: record }));
+    await recipient.goto(url.href);
+    await expect(recipient.locator(".rolling canvas")).toHaveCount(16);
+    await recipient.getByText("Показать итог сразу").click();
+    await expect(recipient.locator("#description")).toContainText(messages[0]);
+    await expect(recipient.getByLabel("Сохранить открытку")).toBeEnabled();
+  } finally { await recipient.close(); }
+});

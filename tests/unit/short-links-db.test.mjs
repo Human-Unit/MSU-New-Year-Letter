@@ -1,3 +1,4 @@
+import { maxRequestBytes, maxTailChars } from "../../lib/cards/link-limits.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { shortBucket } from "../../lib/cards/short-bucket.ts";
@@ -41,7 +42,13 @@ test("disabled, RPC creation, unavailable, cap and reader expiry use distinct ou
     assert.equal(shortBucket(hdr, rateSecret, 500), shortBucket(hdr, rateSecret, 3500000));
     assert.notEqual(shortBucket(hdr, rateSecret, 500), shortBucket(hdr, rateSecret, 3600000));
     assert.equal(shortBucket(new Headers({"X-Forwarded-For": client+", 127.0.0.1"}), rateSecret), undefined);
-    assert.equal((await POST(request({ ...parts, tail: "A".repeat(3500) }))).status, 413);
+    const oversized = request({ ...parts, tail: "A".repeat(maxRequestBytes) });
+    assert.equal((await POST(oversized)).status, 413);
+    const declared = request(parts);
+    declared.headers.set("content-length", String(maxRequestBytes + 1));
+    assert.equal((await POST(declared)).status, 413);
+    assert.equal((await POST(request({ ...parts, tail: "A".repeat(maxTailChars + 1) }))).status, 400);
+    let expectedTail = tail;
     let value = new Date(Date.now() + 60_000).toISOString();
     globalThis.fetch = async (url, opts) => {
       assert.equal(new URL(url).origin, "https://fictional.supabase.co");
@@ -51,7 +58,7 @@ test("disabled, RPC creation, unavailable, cap and reader expiry use distinct ou
       assert.equal(opts.headers.Authorization, undefined);
       const body = JSON.parse(opts.body);
       if (String(url).endsWith("postcard_create")) {
-        assert.equal(body.p_tail, tail);
+        assert.equal(body.p_tail, expectedTail);
         assert.equal(Object.keys(body).length, 6);
         assert.equal(body.p_limit, 10);
         assert.match(body.p_bucket, /^[a-f0-9]{64}$/);
@@ -64,6 +71,9 @@ test("disabled, RPC creation, unavailable, cap and reader expiry use distinct ou
     const created = await POST(request(parts));
     assert.equal(created.status, 201);
     assert.match(created.headers.get("cache-control"), /no-store/);
+    expectedTail = "A".repeat(maxTailChars);
+    assert.equal((await POST(request({ ...parts, tail: expectedTail }))).status, 201);
+    expectedTail = tail;
     value = null;
     assert.equal((await POST(request(parts))).status, 429);
     const ctx = { params: Promise.resolve({ id }) };

@@ -1,3 +1,4 @@
+import { GifDownload } from "./GifDownload";
 import { useEffect, useRef, useState } from "react";
 import { blankWish, formats, initial, message, suggestedGreeting, validate, type Model } from "../lib/cards/model";
 import { count } from "../lib/cards/text-layout";
@@ -170,6 +171,7 @@ export function Roulette({ model, assets, preview, error, clear }: {
         <div className="rollFooter">
           {(warning || error) && <p role="alert">{warning || error}</p>}
           <button disabled={!!warning || !assets} onClick={() => send(true)}><Icon name="preview" />Предпросмотр</button>
+          <GifDownload model={target} compact disabled={!!warning || !assets} />
           <button disabled={!!warning || !assets} onClick={() => send(false)}><Icon name="share" />Поделиться</button>
         </div>
       </>}

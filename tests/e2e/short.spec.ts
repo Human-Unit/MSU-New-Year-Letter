@@ -92,3 +92,45 @@ test("both wire versions open from a fragment and encrypted tail",async ({page,b
   }
   expect(versions).toEqual(new Set(["v2","v3"]));
 });
+
+test("wide emoji at the message limit fit all three final PNGs", async ({ page, baseURL }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const format of ["stories", "post", "square"] as const) {
+    const model = { ...initial, format, custom: true, draft: "🎁".repeat(220),
+      recipient: "А".repeat(40), sender: "Б".repeat(40), roulette: [{style:1}] };
+    await page.goto(await createShareLink(model, baseURL!));
+    await expect(page.locator(".primary")).toBeEnabled();
+    await expect(page.locator("#description")).toContainText(model.draft);
+  }
+});
+
+test("a missing fragment can be pasted locally without following other URLs", async ({ page, baseURL }) => {
+  const model = { ...initial, custom: true, draft: "Проверка восстановления", roulette: [{style:1}] };
+  const full = await createShareLink(model, baseURL!);
+  const requests: string[] = [];
+  page.on("request", request => requests.push(request.url() + (request.postData() ?? "")));
+  await page.setViewportSize({width:320, height:620});
+  await page.goto(full.split("#")[0]);
+  const field = page.getByLabel("Ссылка на открытку");
+  const open = page.getByRole("button", { name: "Открыть открытку", exact:true });
+  await expect(page.getByText(/В адресе нет части/)).toBeVisible();
+  await field.fill(full.replace(baseURL!, "https://example.org"));
+  await open.click();
+  await expect(page.locator(".recoverCard [role=alert]")).toBeVisible();
+  await field.fill(full.replace("/c/00", "/c/10"));
+  await open.click();
+  await expect(page.locator(".recoverCard [role=alert]")).toBeVisible();
+  await field.fill(full);
+  await open.click();
+  await expect(page.locator("#description")).toContainText(model.draft);
+  expect(requests.every(url => !url.includes(new URL(full).hash.slice(4)) && !url.includes("example.org"))).toBe(true);
+});
+
+test("escaped fragment works and missing decompression gets a browser hint", async ({page,baseURL}) => {
+  const full = await createShareLink({ ...initial, custom: true, draft: "Тёплый снег ".repeat(15) },baseURL!);
+  await page.goto(full.replace(/(#v[23])\./, "$1%2E"));
+  await expect(page.locator(".primary")).toBeEnabled();
+  await page.addInitScript(() => Object.defineProperty(window, "DecompressionStream", {value:undefined}));
+  await page.reload();
+  await expect(page.getByRole("heading", {name:"Открой ссылку в браузере"})).toBeVisible();
+});

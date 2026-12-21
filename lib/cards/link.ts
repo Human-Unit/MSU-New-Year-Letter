@@ -1,3 +1,4 @@
+import { maxTokenChars, rouletteBytes, singleCardBytes } from "./link-limits.ts";
 import { formats, initial, message, validate, type Format, type Model } from "./model.ts";
 import { templates } from "./templates.ts";
 import { greetings } from "./greetings.ts";
@@ -82,7 +83,7 @@ function snapshotJson(m: Model, preset: number) {
   else if (m.showCredit === false) fields.push(0);
   else while (fields.length > 1 && fields.at(-1) === "") fields.pop();
   const json = JSON.stringify(fields);
-  if (encoder.encode(json).length > 8192) throw Error("size");
+  if (encoder.encode(json).length > (m.roulette ? rouletteBytes : singleCardBytes)) throw Error("size");
   return json;
 }
 
@@ -126,7 +127,7 @@ function catalogueFields(hash: string) {
   return [presetTexts[n], "", "", false];
 }
 export async function seal(design: string, snapshot: Uint8Array<ArrayBuffer>) {
-  if (snapshot.length > 8192) throw Error("size");
+  if (snapshot.length > singleCardBytes) throw Error("size");
   const raw = crypto.getRandomValues(new Uint8Array(32));
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const key = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt"]);
@@ -192,7 +193,7 @@ async function sealCompact(design: string, payload: Uint8Array<ArrayBuffer>) {
 }
 
 async function openCompact(design: string, token: string, cyrillic = false) {
-  if (!/^[A-Za-z0-9_-]{62,12000}$/.test(token)) throw Error("link");
+  if (token.length < 62 || token.length > maxTokenChars || !/^[A-Za-z0-9_-]+$/.test(token)) throw Error("link");
   const bytes = Uint8Array.from(atob(token.replaceAll("-", "+").replaceAll("_", "/")), (c) => c.charCodeAt(0));
   if (encode(bytes) !== token || bytes.length < 46) throw Error("encoding");
   const key = await crypto.subtle.importKey("raw", bytes.slice(0, 16), "AES-GCM", false, ["decrypt"]);
@@ -209,7 +210,7 @@ async function openCompact(design: string, token: string, cyrillic = false) {
         const part = await reader.read();
         if (part.done) break;
         size += part.value.length;
-        if (size > 8192) { await reader.cancel(); throw Error("size"); }
+        if (size > rouletteBytes) { await reader.cancel(); throw Error("size"); }
         chunks.push(part.value);
       }
     } finally { reader.releaseLock(); }
@@ -217,11 +218,13 @@ async function openCompact(design: string, token: string, cyrillic = false) {
     let offset = 0;
     for (const chunk of chunks) { body.set(chunk, offset); offset += chunk.length; }
   } else if (payload[0] !== 0) throw Error("version");
-  if (body.length > 8192) throw Error("size");
+  if (body.length > rouletteBytes) throw Error("size");
   const json = cyrillic ? readCyrillicJson(body) : new TextDecoder("utf-8", { fatal: true }).decode(body);
   const fields: unknown = JSON.parse(json);
-  if (cyrillic && encoder.encode(JSON.stringify(fields)).length > 8192) throw Error("size");
   if (!Array.isArray(fields) || fields.length < 1 || fields.length > 6) throw Error("fields");
+  const limit = fields.length === 6 ? rouletteBytes : singleCardBytes;
+  const jsonBytes = cyrillic ? encoder.encode(JSON.stringify(fields)).length : body.length;
+  if (body.length > limit || jsonBytes > limit) throw Error("size");
   const [value, recipient = "", sender = "", hidden, scale] = fields;
   if (fields.length === 4 && hidden !== 0) throw Error("fields");
   if (fields.length >= 5 && (hidden !== 0 && hidden !== 1)) throw Error("fields");

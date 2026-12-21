@@ -405,10 +405,6 @@
 .studio:has(.full[open]) .winterScene * {
   animation-play-state: paused;
 }
-.full .snow {
-  pointer-events: none;
-  overflow: hidden;
-}
 .studio[data-still] .full .snow {
   display: none;
 }

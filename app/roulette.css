@@ -156,3 +156,12 @@ dialog.roulette {
   .rollFan { display: none; }
   .rollScene { min-height: 0; }
 }
+
+.roulette .rollFooter { grid-template-columns: minmax(0,1.12fr) 54px minmax(0,1fr); }
+.roulette .rollFooter .gifStatus { grid-row: 1; }
+.roulette .rollFooter .gifStatus:not([role="alert"]) { color: #243b60; }
+.rollFooter .gifSave { font-variant-numeric: tabular-nums; }
+@media (max-width: 460px) {
+  .roulette .rollFooter { gap: 5px; grid-template-columns: minmax(0,1.12fr) 46px minmax(0,1fr); padding-inline: 9px; }
+  .rollFooter svg { display: none; }
+}

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { loadArt, type Assets } from "../../../lib/cards/assets";
-import { formats, type Model } from "../../../lib/cards/model";
+import { formats, reelCards, type Model } from "../../../lib/cards/model";
 import { renderCard } from "../../../lib/cards/render";
 
 // The reel shares the exact bounding box of the full-resolution canvas underneath.
@@ -19,7 +19,7 @@ export function Reel({ model, assets, finish }: {
     const timeout = window.setTimeout(finish, 9000);
     motion.addEventListener("change", finish);
     async function play(brand: Assets) {
-      const frames = [...model.roulette!, model];
+      const frames = reelCards(model);
       const cards = await Promise.all(frames.map(async frame => {
         const art = await loadArt(frame.style, true);
         if (!active) return;
@@ -29,10 +29,7 @@ export function Reel({ model, assets, finish }: {
         canvas.dataset.style = String(frame.style);
         canvas.width = 432;
         canvas.height = formats[model.format].height * 0.4;
-        renderCard(canvas, frame === model ? model : {
-          ...model, style: frame.style,
-          ...(frame.draft !== undefined && { custom: true, draft: frame.draft }),
-        }, brand, art);
+        renderCard(canvas, frame, brand, art);
         return sheet;
       }));
       if (!active) return;

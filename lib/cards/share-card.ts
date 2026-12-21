@@ -1,6 +1,6 @@
-import { createShareLink } from "./link";
+import { createShareLink } from "./link.ts";
 import type { Model } from "./model";
-import { shortId, splitShortCard } from "./short-parts";
+import { shortId, splitShortCard } from "./short-parts.ts";
 
 // Actions memoizes this promise for the current export. Never send the key prefix.
 export async function shareCard(model: Model, origin: string, original?: string) {

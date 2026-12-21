@@ -761,6 +761,9 @@ body:has(.received) {
   right: -9px;
 }
 .full {
+  /* The shared viewer can open directly, without the editor stylesheets. */
+  overflow: hidden;
+  overscroll-behavior: contain;
   margin: auto;
   padding: 0;
   border: 0;
@@ -770,8 +773,15 @@ body:has(.received) {
   width: 100%;
   height: 100dvh;
 }
+.full .snow {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
 .full[open] {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   align-content: center;
   gap: 12px;
@@ -892,3 +902,5 @@ body:has(.received) {
     background-image: url(/ice/dusk-small.avif);
   }
 }
+
+.shareList .gifStatus { padding: 6px 12px; font-size: 14px; color: #243b60; }

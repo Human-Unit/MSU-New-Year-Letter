@@ -26,6 +26,7 @@ import { Winter, Crystals } from "./Winter";
 import "./studio.css";
 import "./frozen.css";
 import "./scroll.css";
+import "./tutorial.css";
 
 const tools = [
   ["Стиль", "gallery"],
@@ -33,6 +34,13 @@ const tools = [
   ["Подпись", "signature"],
   ["Формат", "format"],
 ] as const;
+
+const hints = [
+  ["Выбери открытку", "Листай вбок. Для серии открыток выбери «Стиль» → «Рулетка».", "plane"],
+  ["Добавь пару строк", "Открой «Текст» и выбери пожелание или напиши своё. Имена добавь в «Подписи».", "envelope"],
+  ["Подари открытку", "Отправь ссылку или GIF через «Поделиться». Для PNG нажми «Сохранить».", "hand"],
+] as const;
+const hintKey = "fmgu-guide-2027";
 
 const desktopQuery = "(min-width: 760px)";
 function watchLayout(listener: () => void) {
@@ -127,6 +135,52 @@ export default function Page() {
 
   const swiped = useRef(false);
   const desktop = useSyncExternalStore(watchLayout, isDesktop, () => false);
+  const [hint, setHint] = useState<number | null>(null);
+  const guide = useRef<HTMLElement>(null);
+  const more = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem(hintKey)) return;
+    } catch { /* Storage can be disabled in in-app browsers. */ }
+    const frame = requestAnimationFrame(() => setHint(0));
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
+  function dismissGuide() {
+    setHint(null);
+    try { sessionStorage.setItem(hintKey, "1"); } catch { /* In-memory dismissal only. */ }
+    more.current?.focus({ preventScroll: true });
+  }
+
+  const tutorial = hint !== null && (
+    <section className="quickGuide" aria-label="Как сделать открытку" ref={guide} tabIndex={-1}>
+      <div aria-live="polite" aria-atomic="true" className="guideCopy">
+        <h2 key={hint}>{hints[hint][0]}</h2>
+        <span className="sr">Шаг {hint + 1} из {hints.length}</span>
+        <div key={hints[hint][2]} className="guideArt" aria-hidden="true"
+          style={{ backgroundImage: "url(/assets/small/" + hints[hint][2] + ".webp)" }} />
+        {hints.map(([name, text], i) => <p key={name} aria-hidden={hint !== i}>{text}</p>)}
+      </div>
+      <div className="guideNav">
+        <button onClick={dismissGuide}>Пропустить</button>
+        <span className="guideSteps" aria-hidden="true">
+          {hints.map(([name], i) => <i key={name} data-current={i === hint || undefined} />)}
+        </span>
+        {hint > 0 && (
+          <button aria-label="Назад" onClick={() => {
+            if (hint === 1) guide.current?.focus();
+            setHint(hint - 1);
+          }}>
+            <Icon name="left" />
+          </button>
+        )}
+        <button className="guideNext" onClick={() => hint === hints.length - 1 ? dismissGuide() : setHint(hint + 1)}>
+          {hint === hints.length - 1 ? "Готово" : "Далее"}
+          <Icon name={hint === hints.length - 1 ? "check" : "right"} />
+        </button>
+      </div>
+    </section>
+  );
   const [expanded, setExpanded] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   const target = useRef<{ top: number; reached: boolean } | null>(null);
@@ -354,7 +408,10 @@ export default function Page() {
       className={desktop ? "studio" : "studio editing flow"}
       onKeyDown={(e) => {
         if (e.target instanceof Element && e.target.closest("dialog,[popover]")) return;
-        if (e.key === "Escape" && !desktop) collapse();
+        if (e.key !== "Escape") return;
+        if (!desktop && workspace.current?.scrollTop && !guide.current?.contains(e.target as Node)) collapse();
+        else if (hint !== null) dismissGuide();
+        else if (!desktop) collapse();
       }}
     >
       {model === initial && <InitialRequests />}
@@ -381,10 +438,17 @@ export default function Page() {
             <Icon name="compose" />
             <span>Создать<span className="ownSuffix"> свою</span></span>
           </Link>
-          <button aria-label="Ещё" popoverTarget="extra">
+          <button ref={more} aria-label="Ещё" popoverTarget="extra">
             <Icon name="more" />
           </button>
           <div popover="auto" id="extra" onToggle={() => setPreviewError("")}>
+            <button onClick={() => {
+              document.getElementById("extra")?.hidePopover();
+              setHint(0);
+              requestAnimationFrame(() => guide.current?.focus({ preventScroll: true }));
+            }}>
+              <Icon name="help" /> Как сделать открытку
+            </button>
             <button aria-pressed={effects} onClick={() => setEffects((v) => !v)}>
               <Icon name="preview" />
               {effects ? "Выключить эффекты" : "Включить эффекты"}
@@ -403,6 +467,7 @@ export default function Page() {
       </header>
 
       <Winter effects={effects} />
+      {!desktop && tutorial}
       <div className="workspace" ref={workspace} onPointerDown={interruptScroll} onWheel={interruptScroll}>
         <div className="artboard">
           <div
@@ -536,6 +601,7 @@ export default function Page() {
               </button>
             ))}
           </div>
+          {desktop && tutorial}
           <div
             id="panel"
             tabIndex={-1}

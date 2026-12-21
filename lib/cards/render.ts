@@ -45,9 +45,9 @@ export function renderCard(canvas: HTMLCanvasElement, model: Model, assets: Asse
     (recipient ? recipient.height + spacing : 0) +
     (sender ? sender.height + spacing : 0) +
     (author?.height ?? 0);
-  const fitBody = (width: number, max: number, weight: number) =>
+  const fitBody = (width: number, max: number, weight: number, min = feed ? 30 : 36) =>
     fit(c, empty ? "" : message(model), family, weight, width, height - extra - spacing - ornament,
-      Math.round(max * model.textScale / 200) * 2, feed ? 30 : 36, personal);
+      Math.round(max * model.textScale / 200) * 2, min, personal);
   let body: ReturnType<typeof fit>;
   try {
     body = fitBody(personal ? 844 : 876,
@@ -57,7 +57,9 @@ export function renderCard(canvas: HTMLCanvasElement, model: Model, assets: Asse
     if (!personal) throw error;
     // Never lose a previously valid letter to decorative padding.
     ornament = 0;
-    body = fitBody(876, feed ? 54 : 64, 600);
+    // Wide emoji can use more than a full em. Keep regular layouts unchanged.
+    const compact = /\p{Extended_Pictographic}/u.test(message(model)) ? (feed ? 24 : 30) : undefined;
+    body = fitBody(876, feed ? 54 : 64, 600, compact);
   }
   const gap = sender || author ? Math.min(feed ? 36 : 54, height - extra - ornament - body.height) : 0;
   const total = extra + body.height + gap + ornament;

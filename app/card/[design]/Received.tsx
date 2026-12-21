@@ -7,6 +7,7 @@ import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { shortId, shortParts } from "../../../lib/cards/short-parts";
+import { maxTokenChars } from "../../../lib/cards/link-limits";
 import { compactDesign, openLink } from "../../../lib/cards/link";
 import type { Model } from "../../../lib/cards/model";
 import { CardPreview, type Result } from "../../CardPreview";
@@ -23,7 +24,7 @@ function GreetingTitle() {
     <h1 className="greetingTitle" aria-label={title}>
       <span aria-hidden="true">
         {Array.from(title, (letter, index) =>
-          <span key={index} style={{ animationDelay: index * 34 + "ms" }}>{letter}</span>
+          <span key={index} style={{ animationDelay: 360 + index * 34 + "ms" }}>{letter}</span>
         )}
       </span>
       <svg aria-hidden="true" viewBox="0 0 300 44" preserveAspectRatio="none">
@@ -39,8 +40,48 @@ function GreetingTitle() {
   );
 }
 
+// Only accept a fragment for this exact page. Never navigate to a pasted host
+// or submit the pasted URL as form data.
+function recoverFragment(input: string) {
+  try {
+    const url = new URL(input.trim());
+    if (url.origin !== location.origin || url.pathname !== location.pathname ||
+        url.username || url.password) return "";
+    const hash = decodeURIComponent(url.hash);
+    return hash.length <= maxTokenChars + 4 && /^#[A-Za-z0-9_.-]+$/.test(hash) ? hash : "";
+  } catch { return ""; }
+}
+
+function LinkRecovery({ missing }: { missing: boolean }) {
+  const [error, setError] = useState("");
+  return <>
+    <h2>Открытка не открылась</h2>
+    <p>{missing ? "В адресе нет части после знака #." : "Не удалось прочитать поздравление по этой ссылке."}
+      {" "}Скопируй ссылку из исходного сообщения и вставь её сюда.</p>
+    <form className="recoverCard" onSubmit={event => {
+      event.preventDefault();
+      const field = event.currentTarget.querySelector("input")!;
+      const hash = recoverFragment(field.value);
+      if (!hash) {
+        setError("Нужна полная ссылка на эту открытку, включая часть после #.");
+      } else if (hash === location.hash) {
+        setError("Это та же ссылка. Открой её в Chrome или Safari. Если не получится, попроси отправителя прислать открытку ещё раз.");
+      } else {
+        field.value = "";
+        location.replace(hash);
+      }
+    }}>
+      <input type="text" inputMode="url" aria-label="Ссылка на открытку" placeholder="Ссылка на открытку"
+        autoComplete="off" autoCapitalize="none" spellCheck={false} onChange={() => setError("")} />
+      <button type="submit">Открыть открытку</button>
+      {error && <p role="alert">{error}</p>}
+    </form>
+    {!error && <p className="recoveryHint">Из мессенджера можно открыть ссылку в Chrome или Safari.</p>}
+  </>;
+}
+
 export function Received({ design, short }: { design: string; short?: string }) {
-  const [failure, setFailure] = useState(0);
+  const [failure, setFailure] = useState<0 | 404 | 503 | "missing" | "browser">(0);
   const [card, setCard] = useState<{ model: Model; url: string } | null>();
   const { assets, failed, reload, art, previewArt, artFailed, retryArt } = useAssets(card?.model.style);
   const [result, report] = useState<Result>();
@@ -54,19 +95,27 @@ export function Received({ design, short }: { design: string; short?: string }) 
     let controller: AbortController | undefined;
     async function load() {
       const v = ++version;
-      const { origin, pathname, hash } = location;
+      const { origin, pathname } = location;
       setCard(undefined);
       controller?.abort();
       setFailure(0);
       try {
+        if (!location.hash) {
+          setFailure("missing");
+          setCard(null);
+          return;
+        }
+        const hash = decodeURIComponent(location.hash);
         let template = design, fragment = hash;
         if (short !== undefined) {
           if (!shortId.test(short) || !/^#[A-Za-z0-9_-]{24}$/.test(hash)) throw Error();
-          controller = new AbortController();
+          const pending = new AbortController();
+          controller = pending;
+          const timer = setTimeout(() => pending.abort(), 6000);
           const response = await fetch("/api/short-card/" + short, {
-            signal: AbortSignal.any([controller.signal, AbortSignal.timeout(6000)]),
+            signal: pending.signal,
             cache: "no-store", referrerPolicy: "no-referrer", redirect: "error",
-          }).catch(() => null);
+          }).catch(() => null).finally(() => clearTimeout(timer));
           if (!response?.ok) {
             if (v === version) setFailure(response?.status === 404 ? 404 : 503);
             throw Error();
@@ -82,7 +131,10 @@ export function Received({ design, short }: { design: string; short?: string }) 
           setCard({ model, url: origin + pathname + hash });
         }
       } catch {
-        if (v === version) setCard(null);
+        if (v !== version) return;
+        if (!window.crypto?.subtle || typeof DecompressionStream === "undefined")
+          setFailure(previous => previous || "browser");
+        setCard(null);
       }
     }
     load();
@@ -105,12 +157,16 @@ export function Received({ design, short }: { design: string; short?: string }) 
       <RecipientScene effects={effects} />
       {card && !playing && <Fireworks design={templates[card.model.style].id} key={card.url + replay} enabled={effects} />}
       <header>
-        <div className="brand">
-          <span className="logo" aria-hidden="true" />
-          <GreetingTitle key={replay} />
+        <div key={replay} className="giftHeading">
+          <span className="giftSeal" aria-hidden="true">
+            <span className="logo" />
+            {Array.from({ length: 10 }, (_, i) =>
+              <i key={i} style={{ rotate: i * 36 + "deg" }} />
+            )}
+          </span>
+          <GreetingTitle />
         </div>
         <div className="season">
-          <span className="council">Студенческий совет ФМГУ</span>
           {effects && card && <button disabled={playing} className="recipientEffects replay" aria-label={card.model.roulette ? "Повторить рулетку" : "Повторить фейерверк"} onClick={() => {
             if (card.model.roulette && !matchMedia("(prefers-reduced-motion: reduce)").matches) spin(true);
             repeat(n => n + 1);
@@ -159,14 +215,13 @@ export function Received({ design, short }: { design: string; short?: string }) 
             <><h2>Срок действия открытки истёк</h2><p>Но новогоднее настроение можно подарить снова.</p></>
           ) : failure === 503 ? (
             <><h2>Открытка временно недоступна</h2><button onClick={() => location.reload()}>Повторить</button></>
-          ) : card === null ? (
+          ) : failure === "browser" ? (
             <>
-              <h2>Открытка не открылась</h2>
-              <p>
-                Проверь, что ссылка скопирована целиком, включая часть после #. Попроси отправителя
-                прислать её ещё раз или отправить PNG.
-              </p>
+              <h2>Открой ссылку в браузере</h2>
+              <p>Здесь недоступны функции для чтения открытки. Скопируй ссылку из сообщения и открой её в обновлённом Chrome или Safari.</p>
             </>
+          ) : card === null ? (
+            <LinkRecovery missing={failure === "missing"} />
           ) : (
             "Открываем поздравление…"
           )}
@@ -175,6 +230,10 @@ export function Received({ design, short }: { design: string; short?: string }) 
       <Link prefetch={false} className="own" href="/">
         Создать свою открытку
       </Link>
+      {card && <footer className="councilSign">
+        <span className="logo" aria-hidden="true" />
+        С любовью, Студенческий совет ФМГУ
+      </footer>}
     </main>
   );
 }

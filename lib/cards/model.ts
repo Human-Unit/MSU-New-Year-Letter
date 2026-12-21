@@ -78,3 +78,11 @@ export function validate(m: Model, preview = false) {
   if (count(m.sender) > 40) return "Сократи подпись до 40 символов.";
   return "";
 }
+
+// Same order and per-card wishes in the recipient animation and GIF.
+export function reelCards(model: Model): Model[] {
+  const earlier = (model.roulette ?? []).map(({style, draft}) => ({
+    ...model, style, ...(draft !== undefined && {custom: true, draft}),
+  }));
+  return [...earlier, model];
+}

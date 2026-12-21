@@ -1,3 +1,4 @@
+import { GifDownload } from "./GifDownload";
 import { useState, useEffect, useRef } from "react";
 import { canShare } from "../lib/cards/export";
 import { shareCard } from "../lib/cards/share-card";
@@ -208,7 +209,10 @@ export function ShareMenu({
           {url === undefined
             ? "Готовим ссылку…"
             : url
-              ? (!original && url.startsWith(location.origin + "/s/") ? "Ссылка будет действовать 30 дней. " : "") + "Открытку увидит каждый, у кого есть полная ссылка. В превью ссылки имён и личного текста нет."
+              ? (!original && url.startsWith(location.origin + "/s/") ? "Ссылка будет действовать 30 дней. "
+                : model.roulette && !url.startsWith(location.origin + "/s/")
+                  ? "Используется полная ссылка. При отправке проверь, что она скопирована целиком. " : "")
+                + "Открытку увидит каждый, у кого есть полная ссылка. В превью ссылки имён и личного текста нет."
               : model.roulette ? "Не удалось создать ссылку. Проверь HTTPS или сократи поздравления." : studio
                 ? "Для фото и больших композиций используй PNG. Если ссылка недоступна, сохрани изображение или отправь его через системное меню."
                 : "Не удалось создать ссылку. Открой сайт через HTTPS или отправь PNG."}
@@ -253,6 +257,7 @@ export function ShareMenu({
             <Icon name="link" />
             Скопировать ссылку
           </button>
+          {!studio && file && <GifDownload model={model} />}
           {download && <button onClick={download}>
             <Icon name="save" />
             Сохранить изображение
