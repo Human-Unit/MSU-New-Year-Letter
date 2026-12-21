@@ -215,3 +215,49 @@ test("header actions fit without crossing the title or the viewport", async ({ p
   await page.getByRole("button", { name: "Ещё" }).click();
   await expect(page.getByRole("button", { name: "Сбросить открытку" })).toBeVisible();
 });
+
+test("mobile settings move with the card, reverse and respect reduced motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  await expect(page.locator(".primary")).toBeEnabled();
+  const sheet = page.locator(".inspector");
+  const text = page.getByRole("button", { name: "Текст", exact: true });
+  const sizes = () => sheet.evaluate(el => ({
+    panel: el.clientHeight,
+    card: document.querySelector(".deck .poster")!.clientHeight,
+  }));
+  const closed = await sizes();
+  await text.tap();
+  const middle = await sheet.evaluate(el => {
+    const motion = el.getAnimations().find(a =>
+      a instanceof CSSTransition && a.transitionProperty === "height");
+    if (!motion) throw Error("Missing sheet transition");
+    motion.pause();
+    motion.currentTime = Number(motion.effect!.getTiming().duration) / 2;
+    const frame = { panel: el.clientHeight, card: document.querySelector(".deck .poster")!.clientHeight };
+    motion.play();
+    return frame;
+  });
+  // The caption and the deck also affect the available card height.
+  await page.evaluate(async () => {
+    const transitions = document.getAnimations().filter(a => a instanceof CSSTransition);
+    await Promise.allSettled(transitions.map(a => a.finished));
+  });
+  const opened = await sizes();
+  expect(middle.panel).toBeGreaterThan(closed.panel);
+  expect(middle.panel).toBeLessThan(opened.panel);
+  expect(middle.card).toBeLessThan(closed.card);
+  expect(middle.card).toBeGreaterThan(opened.card);
+  await expect(page.getByRole("button", { name: "Свой текст" })).toBeInViewport();
+
+  await text.tap();
+  await page.getByRole("button", { name: "Формат", exact: true }).dispatchEvent("click");
+  await expect(page.locator(".formats")).toBeInViewport();
+  await expect.poll(sizes).toEqual(opened);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.keyboard.press("Escape");
+  await expect(sheet.locator("#panel")).toBeHidden();
+  await text.tap();
+  expect(await sizes()).toEqual(opened);
+  expect(await sheet.evaluate(el => el.getAnimations().length)).toBe(0);
+});

@@ -549,7 +549,7 @@
   }
   .studio .deck .poster,
   .studio .behind {
-    width: min(calc(100cqw - 104px), calc(95cqh * var(--ratio)));
+    width: min(calc(100cqw - 112px), calc(95cqh * var(--ratio)));
   }
   .studio .deck .expand span {
     width: 32px;
@@ -788,17 +788,14 @@
     width: 44px;
     min-width: 44px;
   }
-  .studio:not(.editing) .deck .poster,
-  .studio:not(.editing) .deck .behind {
-    width: min(calc(100cqw - 112px), calc(95cqh * var(--ratio)));
-  }
   .studio .actions button {
     min-height: 46px;
   }
+  .studio .inspector {
+    overflow: clip;
+  }
   .studio .inspector:not([style*="--pull"]) {
-    transition:
-      height 0.19s cubic-bezier(0.16, 1, 0.3, 1),
-      translate 0.17s ease-out;
+    transition: translate 170ms ease-out;
   }
   .studio.editing .inspector {
     animation: none;
@@ -1025,8 +1022,71 @@
 .studio .inspector .sizeControl input:focus-visible { outline: 2px solid var(--blue); }
 @media (max-width: 759px) {
   .studio .sizeControl { gap: 8px; margin-top: 4px; }
-  .studio .inspector:not([style*="--pull"]) { transition: translate .17s ease-out; }
   .studio.editing .inspector { backdrop-filter: none; background: #ebf2fffa; }
   .studio.editing .winterScene * { animation-play-state: paused; }
   .studio.editing[data-typing] #panel > section { padding-block: 6px 12px; }
+}
+
+/* Keep the card, toolbar and sheet on one curve. Keyboard resizing and
+   dragging stay direct. Let the controls fade before display switches off. */
+@media (max-width: 759px) and (prefers-reduced-motion: no-preference) {
+  .studio:not([data-still], [data-typing]) {
+    --sheet-motion: 260ms cubic-bezier(.3, .2, .25, 1);
+
+    &.editing {
+      --sheet-motion: 340ms cubic-bezier(.3, .18, .22, 1);
+    }
+    & .inspector {
+      transition: height var(--sheet-motion);
+    }
+    & .inspector:not([style*="--pull"]) {
+      transition: height var(--sheet-motion), translate 170ms ease-out;
+    }
+    & .deck {
+      transition: margin-top var(--sheet-motion);
+    }
+    & .caption {
+      transition: padding var(--sheet-motion), font-size var(--sheet-motion);
+    }
+    & .tools button {
+      transition: min-height var(--sheet-motion), gap var(--sheet-motion),
+        scale 170ms ease-out, color 160ms;
+    }
+    & .handle {
+      transition: margin-top var(--sheet-motion), opacity 160ms ease;
+    }
+    & #panel {
+      animation: none;
+      transition: opacity 120ms ease;
+    }
+    &.editing #panel {
+      transition: opacity 180ms ease 60ms;
+    }
+    &:not(.editing) .handle {
+      margin-top: -32px;
+      opacity: 0;
+      pointer-events: none;
+    }
+    &:not(.editing) #panel {
+      opacity: 0;
+      pointer-events: none;
+    }
+    @supports (transition-behavior: allow-discrete) {
+      & .handle {
+        transition: margin-top var(--sheet-motion), opacity 160ms ease, display 260ms allow-discrete;
+      }
+      & #panel {
+        transition: opacity 120ms ease, display 260ms allow-discrete;
+      }
+    }
+    @starting-style {
+      &.editing .handle {
+        margin-top: -32px;
+        opacity: 0;
+      }
+      &.editing #panel {
+        opacity: 0;
+      }
+    }
+  }
 }
