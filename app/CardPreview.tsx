@@ -4,6 +4,7 @@ import { credit, formats, initial, message, type Model } from "../lib/cards/mode
 import { renderCard } from "../lib/cards/render";
 import { templates } from "../lib/cards/templates";
 import { createFile } from "../lib/cards/export";
+import { createPngQueue } from "../lib/cards/png-queue";
 import { Flake, Icon } from "./icons";
 import { Snow } from "./Winter";
 import "./card-glass.css";
@@ -200,6 +201,7 @@ export function CardPreview({
     setEnlargedView(true);
   }
   const previous = useRef<Model | undefined>(undefined);
+  const [preparePng] = useState(createPngQueue);
   // A quality upgrade is not a new navigation transition.
   const motion = useRef<Animation[]>([]);
   useEffect(() => () => motion.current.forEach((animation) => animation.cancel()), []);
@@ -209,7 +211,7 @@ export function CardPreview({
   useEffect(() => {
     if (!assets || !displayArt) return;
     let active = true;
-    let timer: number;
+    let cancelExport: (() => void) | undefined;
     const frame = requestAnimationFrame(() => {
       const canvas = ref.current!;
       const prev = previous.current;
@@ -294,25 +296,21 @@ export function CardPreview({
       }
       // Only the full-resolution artwork can become an exported PNG.
       if (!art) return;
-      timer = window.setTimeout(
-        () => {
-          createFile(canvas)
-            .then((file) => {
-              if (active) report({ model, file });
-            })
-            .catch(() => {
-              if (active) report({ model, error: "Не удалось подготовить PNG.", retry: true });
-            });
-        },
-        65,
-      );
+      cancelExport = preparePng(async () => {
+        try {
+          const file = await createFile(canvas);
+          if (active) report({ model, file });
+        } catch {
+          if (active) report({ model, error: "Не удалось подготовить PNG.", retry: true });
+        }
+      });
     });
     return () => {
       active = false;
       cancelAnimationFrame(frame);
-      clearTimeout(timer);
+      cancelExport?.();
     };
-  }, [model, assets, art, displayArt, report, stack]);
+  }, [model, assets, art, displayArt, report, stack, preparePng]);
 
   const loading = drawn?.style !== model.style || drawn.format !== model.format;
   return (
