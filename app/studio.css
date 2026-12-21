@@ -79,6 +79,7 @@ body:has(.studio) {
   inset: calc(52px + env(safe-area-inset-top)) var(--pad) auto auto;
   margin: 0;
 }
+#extra p { max-width: 230px; margin: 8px 12px; font-size: 14px; }
 #extra button {
   padding: 0 12px;
 }

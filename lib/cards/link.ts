@@ -52,13 +52,38 @@ const encoder = new TextEncoder();
 const aad = (design: string) => encoder.encode("fmgu-2027/1/" + design);
 
 // Possession of the complete link grants access. Never persist the key separately.
+function readFrames(input: unknown, base: Model) {
+  if (!Array.isArray(input) || !input.length || input.length >= templates.length) throw Error("frames");
+  const seen = new Set([base.style]);
+  const individual = Array.isArray(input[0]);
+  return input.map((item) => {
+    if (individual !== Array.isArray(item)) throw Error("frames");
+    const id = individual ? item[0] : item;
+    const style = templates.findIndex(t => t.id === id);
+    if (style < 0 || seen.has(style)) throw Error("style");
+    seen.add(style);
+    if (!individual) return { style };
+    const draft = item[1];
+    if (!base.custom || item.length !== 2 || typeof draft !== "string" ||
+        validate({ ...base, style, custom: true, draft })) throw Error("message");
+    return { style, draft };
+  });
+}
+
 function snapshotJson(m: Model, preset: number) {
-  const fields: (string | number)[] = [!m.custom && preset >= 0 ? preset : message(m), m.recipient, m.sender];
+  const fields: unknown[] = [!m.custom && preset >= 0 ? preset : message(m), m.recipient, m.sender];
   // Optional fourth field preserves the existing V2 layout for default cards.
-  if (m.textScale !== 100) fields.push(Number(m.showCredit), m.textScale);
+  if (m.roulette) {
+    const frames = m.roulette.map(({ style, draft }) => draft === undefined
+      ? templates[style].id : [templates[style].id, draft]);
+    readFrames(frames, m);
+    fields.push(Number(m.showCredit), m.textScale, frames);
+  } else if (m.textScale !== 100) fields.push(Number(m.showCredit), m.textScale);
   else if (m.showCredit === false) fields.push(0);
   else while (fields.length > 1 && fields.at(-1) === "") fields.pop();
-  return JSON.stringify(fields);
+  const json = JSON.stringify(fields);
+  if (encoder.encode(json).length > 8192) throw Error("size");
+  return json;
 }
 
 // Keep the original V2 writer available: existing links and callers stay compatible.
@@ -75,7 +100,7 @@ export async function createShareLink(m: Model, origin: string, original?: strin
   if (validate(m)) throw Error("invalid");
   const preset = presetTexts.indexOf(message(m));
   const url = new URL("/c/" + compactCode(m), origin);
-  if (!m.custom && preset >= 0 && !m.recipient && !m.sender && m.showCredit !== false && m.textScale === 100) {
+  if (!m.roulette && !m.custom && preset >= 0 && !m.recipient && !m.sender && m.showCredit !== false && m.textScale === 100) {
     url.hash = "p" + preset.toString(36);
     return url.href;
   }
@@ -126,7 +151,7 @@ export async function openLink(design: string, hash: string): Promise<Model> {
     : hash.startsWith("#p") ? catalogueFields(hash)
     : null;
   if (!Array.isArray(fields) || (fields.length !== 4 && fields.length !== 5 &&
-    !(fields.length === 6 && /^#v[23]\./.test(hash)))) throw Error("fields");
+    !((fields.length === 6 || fields.length === 7) && /^#v[23]\./.test(hash)))) throw Error("fields");
   const [text, recipient, sender, custom, showCredit = true, textScale = 100] = fields;
   if (
     typeof text !== "string" ||
@@ -150,6 +175,7 @@ export async function openLink(design: string, hash: string): Promise<Model> {
       });
   }
   if (validate(model)) throw Error("invalid");
+  if (fields.length === 7) model.roulette = readFrames(fields[6], model);
   return model;
 }
 
@@ -195,14 +221,14 @@ async function openCompact(design: string, token: string, cyrillic = false) {
   const json = cyrillic ? readCyrillicJson(body) : new TextDecoder("utf-8", { fatal: true }).decode(body);
   const fields: unknown = JSON.parse(json);
   if (cyrillic && encoder.encode(JSON.stringify(fields)).length > 8192) throw Error("size");
-  if (!Array.isArray(fields) || fields.length < 1 || fields.length > 5) throw Error("fields");
+  if (!Array.isArray(fields) || fields.length < 1 || fields.length > 6) throw Error("fields");
   const [value, recipient = "", sender = "", hidden, scale] = fields;
   if (fields.length === 4 && hidden !== 0) throw Error("fields");
-  if (fields.length === 5 && (hidden !== 0 && hidden !== 1)) throw Error("fields");
+  if (fields.length >= 5 && (hidden !== 0 && hidden !== 1)) throw Error("fields");
   const preset = typeof value === "number" && Number.isInteger(value) && value >= 0;
   const text = preset ? presetTexts[value] : value;
   if (typeof text !== "string") throw Error("fields");
-  return [text, recipient, sender, !preset, hidden !== 0, scale];
+  return [text, recipient, sender, !preset, hidden !== 0, scale, ...fields.slice(5)];
 }
 
 export async function unseal(design: string, token: string) {

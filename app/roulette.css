@@ -1,0 +1,48 @@
+.rollTools, .rollModes, .rollFooter {
+  display: grid; grid-template-columns: 1.15fr 1fr; gap: 7px;
+}
+.rollTools { margin-bottom: 12px; }
+.rollTools button, .rollModes button, .rollFooter button {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  font-size: 14px; font-weight: 600; min-height: 44px; border-radius: 14px;
+  background: #ffffffba; color: #132fc1; box-shadow: inset 0 0 0 1px white;
+}
+.rollTools svg { width: 18px; height: 18px; }
+.rollTools button:hover, .rollModes button:hover { background: white; }
+dialog.roulette[open] {
+  display: grid; grid-template-rows: auto minmax(0,1fr) auto; overflow: hidden;
+  width: min(96vw, 540px); max-height: 94dvh;
+  background: linear-gradient(145deg,#fff,#e2ebff 80%,#f6faff); color: #101839;
+}
+.roulette .shareTop, .rollFooter { padding: 10px 18px; margin: 0; }
+.rollBody { padding: 0 18px 14px; overflow-y: auto; overscroll-behavior: contain; font-size: 15px; }
+.rollBody p { margin: 0 0 12px; line-height: 1.35; overflow-wrap: anywhere; }
+.rollBody label, .rollCount { font-weight: 600; }
+.rollBody select, .roulette .rollBody textarea {
+  width: 100%; padding: 10px; font: inherit; font-size: 16px; background: white;
+  margin: 5px 0; min-height: 44px; border: 1px solid #b5c6ef; border-radius: 12px; color: inherit;
+}
+.rollModes { margin: 8px 0; grid-template-columns: 1fr 1fr; }
+dialog.roulette .rollModes button[aria-pressed=true], dialog.roulette .rollFooter button:last-child {
+  background: linear-gradient(160deg,#3a53d1,#132fc1); color: white;
+}
+.rollBody .rollWish { margin: 12px 0 0; white-space: pre-wrap; }
+.rollCount { display: flex; justify-content: space-between; align-items: center; }
+.rollCount button { min-height: 44px; color: #132fc1; }
+.rollGrid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px 9px; }
+.rollGrid button { display: block; min-width: 0; align-self: start; position: relative; font-size: 12px; overflow-wrap: anywhere; }
+.rollGrid canvas { display: block; width: 100%; border-radius: 7px; margin-bottom: 5px; background: white; }
+.rollGrid button[aria-pressed=true] { color: #132fc1; font-weight: 600; }
+.rollGrid button[aria-pressed=true] canvas { outline: 2px solid #132fc1; }
+.rollGrid button[aria-pressed=true]::after {
+  content: "✓"; position: absolute; top: 3px; right: 3px; border-radius: 50%;
+  background: #132fc1; color: white; width: 20px; line-height: 20px; border: 1px solid white;
+}
+.rollFooter { box-shadow: 0 -3px 12px #14369113; }
+.rollFooter p { grid-column: 1/-1; color: #a31114; font-size: 14px; margin: 0; }
+.rollFooter button:disabled { opacity: .55; }
+@media (max-width: 460px) {
+  .rollGrid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .rollTools button, .rollModes button, .rollFooter button { font-size: 13px; }
+  .roulette .shareTop, .rollFooter, .rollBody { padding-inline: 12px; }
+}

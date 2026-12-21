@@ -153,7 +153,7 @@ export const Styles = memo(function Styles({
   );
 });
 
-const StackLayer = memo(function StackLayer({
+export const StackLayer = memo(function StackLayer({
   style,
   format,
   assets,

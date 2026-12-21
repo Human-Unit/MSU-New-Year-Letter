@@ -20,7 +20,10 @@ export const initial = {
   showCredit: true,
   textScale: 100,
 };
-export type Model = typeof initial;
+export type Model = typeof initial & {
+  // The base card is always the landing card. Only the preceding frames are extra.
+  roulette?: { style: number; draft?: string }[];
+};
 
 // Style suggestions are editor defaults only. Preset IDs and shared snapshots never change.
 const suggestions: Partial<Record<Style["id"], readonly [number, number]>> = {

@@ -126,7 +126,7 @@ export function Actions({
   );
 }
 
-function ShareMenu({
+export function ShareMenu({
   model,
   file,
   studio,
@@ -136,11 +136,11 @@ function ShareMenu({
   close,
 }: {
   model: Model;
-  file: File;
+  file?: File;
   studio: boolean;
   original?: string;
   link: Promise<string>;
-  download: () => void;
+  download?: () => void;
   close: () => void;
 }) {
   const modal = useRef<HTMLDialogElement>(null);
@@ -148,7 +148,7 @@ function ShareMenu({
   const [info, setInfo] = useState("");
   const [manual, setManual] = useState("");
   const [instagram, setInstagram] = useState(false);
-  const sendFile = canShare(file);
+  const sendFile = !!file && !model.roulette && canShare(file);
   const sendUrl = !!url && typeof navigator.share === "function" && !sendFile;
   useEffect(() => {
     const dialog = modal.current!;
@@ -179,7 +179,7 @@ function ShareMenu({
     setInfo("");
     setManual("");
     try {
-      if (sendFile) await navigator.share({ files: [file] });
+      if (sendFile && file) await navigator.share({ files: [file] });
       else if (sendUrl) await navigator.share({ url });
     } catch (e) {
       if (e instanceof Error && e.name === "AbortError") return;
@@ -199,7 +199,7 @@ function ShareMenu({
     >
       <div className="shareInner">
         <div className="shareTop">
-          <h2 id="share-title">Поделиться открыткой</h2>
+          <h2 id="share-title">{model.roulette ? "Поделиться рулеткой" : "Поделиться открыткой"}</h2>
           <button onClick={close} aria-label="Закрыть">
             <Icon name="close" />
           </button>
@@ -209,7 +209,7 @@ function ShareMenu({
             ? "Готовим ссылку…"
             : url
               ? (!original && url.startsWith(location.origin + "/s/") ? "Ссылка будет действовать 30 дней. " : "") + "Открытку увидит каждый, у кого есть полная ссылка. В превью ссылки имён и личного текста нет."
-              : studio
+              : model.roulette ? "Не удалось создать ссылку. Проверь HTTPS или сократи поздравления." : studio
                 ? "Для фото и больших композиций используй PNG. Если ссылка недоступна, сохрани изображение или отправь его через системное меню."
                 : "Не удалось создать ссылку. Открой сайт через HTTPS или отправь PNG."}
         </p>
@@ -244,7 +244,7 @@ function ShareMenu({
         </div>
         {instagram && (
           <p className="igHelp">
-            Сохрани PNG и выбери его в Instagram при создании истории или поста.
+            {model.roulette ? "Скопируй ссылку и добавь её в историю Instagram с помощью стикера «Ссылка»." : "Сохрани PNG и выбери его в Instagram при создании истории или поста."}
             {sendFile ? " Можно также выбрать Instagram в системном меню, если он доступен." : ""}
           </p>
         )}
@@ -253,10 +253,10 @@ function ShareMenu({
             <Icon name="link" />
             Скопировать ссылку
           </button>
-          <button onClick={download}>
+          {download && <button onClick={download}>
             <Icon name="save" />
             Сохранить изображение
-          </button>
+          </button>}
           <button
             disabled={studio && !message(model).trim()}
             onClick={() =>

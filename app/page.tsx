@@ -13,8 +13,10 @@ import Link from "next/link";
 import { preload } from "react-dom";
 import { useAssets } from "./useAssets";
 import { initial, formats, type Format, randomGreeting, selectStyle, type Model } from "../lib/cards/model";
+import { createShareLink } from "../lib/cards/link";
 import { greetings } from "../lib/cards/greetings";
 import { count } from "../lib/cards/text-layout";
+import { Roulette } from "./Roulette";
 import { CardPreview, Styles, type Result } from "./CardPreview";
 import { Actions } from "./Actions";
 import { Festoon, Icon } from "./icons";
@@ -56,7 +58,7 @@ function InitialRequests() {
 let modeDraft: Model | undefined;
 let modeDraftFollowsTheme = true;
 export default function Page() {
-  const [model, setModel] = useState(() => modeDraft ?? initial);
+  const [model, setModel] = useState<Model>(() => modeDraft ?? initial);
   // Never replace a deliberate preset selection or manually written message.
   const followTheme = useRef(modeDraftFollowsTheme);
   const { assets, failed, reload, art, previewArt, artFailed, retryArt } = useAssets(model.style, true);
@@ -85,6 +87,28 @@ export default function Page() {
       : current?.error;
 
   const [effects, setEffects] = useState(true);
+  const [previewError, setPreviewError] = useState("");
+  const [resetId, resetRoll] = useState(0);
+  async function previewGreeting(target: Model) {
+    setPreviewError("");
+    const tab = window.open("about:blank", "_blank");
+    if (!tab) {
+      setPreviewError("Разреши открытие новой вкладки для предпросмотра.");
+      return;
+    }
+    tab.opener = null;
+    try {
+      const url = new URL(await createShareLink(target, location.origin));
+      if (!effects) url.searchParams.set("still", "1");
+      tab.location.replace(url.href);
+      document.getElementById("extra")?.hidePopover();
+    } catch (err) {
+      tab.close();
+      setPreviewError(err instanceof Error && err.message === "size"
+        ? "Слишком много текста для ссылки. Сократи пожелания или выбери меньше открыток."
+        : "Не удалось открыть предпросмотр. Попробуй ещё раз.");
+    }
+  }
   const [tool, setTool] = useState(0);
   const workspace = useRef<HTMLDivElement>(null);
   const studio = useRef<HTMLElement>(null);
@@ -360,7 +384,7 @@ export default function Page() {
           <button aria-label="Ещё" popoverTarget="extra">
             <Icon name="more" />
           </button>
-          <div popover="auto" id="extra">
+          <div popover="auto" id="extra" onToggle={() => setPreviewError("")}>
             <button aria-pressed={effects} onClick={() => setEffects((v) => !v)}>
               <Icon name="preview" />
               {effects ? "Выключить эффекты" : "Включить эффекты"}
@@ -526,6 +550,8 @@ export default function Page() {
             }}
           >
             <section id="section-0" className={expanded ? "expanded" : ""}>
+              <Roulette key={resetId} model={model} assets={assets} preview={previewGreeting}
+                error={previewError} clear={() => setPreviewError("")} />
               <Styles
                 format={model.format}
                 selected={model.style}
@@ -729,6 +755,7 @@ export default function Page() {
           <button
             onClick={() => {
               followTheme.current = true;
+              resetRoll(n => n + 1);
               setModel({ ...initial });
               setTool(0);
               setExpanded(false);

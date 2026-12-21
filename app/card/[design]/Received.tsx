@@ -1,8 +1,11 @@
 "use client";
+import { templates } from "../../../lib/cards/templates";
 import { Fireworks } from "./Fireworks";
 
-import { useState, useEffect } from "react";
+import { Reel } from "./Reel";
+import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { shortId, shortParts } from "../../../lib/cards/short-parts";
 import { compactDesign, openLink } from "../../../lib/cards/link";
 import type { Model } from "../../../lib/cards/model";
@@ -18,8 +21,11 @@ export function Received({ design, short }: { design: string; short?: string }) 
   const [card, setCard] = useState<{ model: Model; url: string } | null>();
   const { assets, failed, reload, art, previewArt, artFailed, retryArt } = useAssets(card?.model.style);
   const [result, report] = useState<Result>();
+  const [rolling, spin] = useState(false);
+  const finish = useCallback(() => spin(false), []);
   const [replay, repeat] = useState(0);
-  const [effects, setEffects] = useState(true);
+  const search = useSearchParams();
+  const [effects, setEffects] = useState(search.get("still") !== "1");
   useEffect(() => {
     let version = 0;
     let controller: AbortController | undefined;
@@ -48,7 +54,10 @@ export function Received({ design, short }: { design: string; short?: string }) 
           fragment = "#" + parts.version + "." + hash.slice(1) + parts.tail;
         }
         const model = await openLink(template, fragment);
-        if (v === version) setCard({ model, url: origin + pathname + hash });
+        if (v === version) {
+          spin(!!model.roulette && !matchMedia("(prefers-reduced-motion: reduce)").matches);
+          setCard({ model, url: origin + pathname + hash });
+        }
       } catch {
         if (v === version) setCard(null);
       }
@@ -67,10 +76,11 @@ export function Received({ design, short }: { design: string; short?: string }) 
     : artFailed
       ? "Не удалось загрузить иллюстрацию."
       : current?.error;
+  const playing = rolling && effects && !error;
   return (
     <main className="received" data-still={!effects || undefined}>
       <RecipientScene effects={effects} />
-      {card && <Fireworks key={card.url + replay} enabled={effects} />}
+      {card && !playing && <Fireworks design={templates[card.model.style].id} key={card.url + replay} enabled={effects} />}
       <header>
         <div className="brand">
           <span className="logo" aria-hidden="true" />
@@ -78,14 +88,19 @@ export function Received({ design, short }: { design: string; short?: string }) 
         </div>
         <div className="season">
           <span className="council">Студенческий совет ФМГУ</span>
-          {effects && card && <button className="recipientEffects replay" aria-label="Повторить фейерверк" onClick={() => repeat(n => n + 1)}>↻</button>}
+          {effects && card && <button className="recipientEffects replay" disabled={playing} aria-label={card.model.roulette ? "Повторить рулетку" : "Повторить фейерверк"} onClick={() => {
+            if (card.model.roulette && !matchMedia("(prefers-reduced-motion: reduce)").matches) spin(true);
+            repeat(n => n + 1);
+          }}>↻</button>}
           <button className="recipientEffects" aria-label={effects ? "Выключить эффекты" : "Включить эффекты"}
-            aria-pressed={effects} onClick={() => setEffects((value) => !value)}>
+            aria-pressed={effects} onClick={() => { finish(); setEffects(value => !value); }}>
             <Icon name="preview" />
           </button>
         </div>
       </header>
-      {card ? (
+      {card && playing ? (
+        <Reel model={card.model} assets={assets} finish={finish} />
+      ) : card ? (
         <>
           <CardPreview
             key={card.url}
