@@ -89,7 +89,7 @@ export async function createShareLink(m: Model, origin: string, original?: strin
   const payload = useAlternate ? alternate : usual;
   url.hash = (useAlternate ? "v3." : "v2.") + await sealCompact(designOf(m), payload);
   // On the recipient page, keep a shorter/equally short original link.
-  return original && original.length <= url.href.length ? original : url.href;
+  return original?.startsWith(url.origin + "/") && original.length <= url.href.length ? original : url.href;
 }
 
 function catalogueFields(hash: string) {

@@ -85,8 +85,9 @@ export function Actions({
               if (snapshot?.file !== file)
                 setSnapshot({
                   file,
-                  url: (studioLink ? studioLink() : createShareLink(model, location.origin, original))
-                    .catch(() => original ?? ""),
+                  url: (studioLink
+                    ? (original ? Promise.resolve(original) : studioLink())
+                    : createShareLink(model, location.origin, original)).catch(() => original ?? ""),
                 });
               setOpen(true);
             }}
