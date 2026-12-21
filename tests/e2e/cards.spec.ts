@@ -33,13 +33,13 @@ test("local NT Somic and both emblem variants are loaded", async ({ page }) => {
   expect(assets.paths).toEqual(
     expect.arrayContaining([
       "/fonts/nt-somic.woff2",
-      "/brand/emblem-blue.png",
-      "/brand/emblem-light.png",
+      "/brand/emblem-blue.webp",
+      "/brand/emblem-light.webp",
     ]),
   );
 });
 
-for (const path of ["/fonts/nt-somic.woff2", "/brand/emblem-light.png", "/assets/plane.webp"]) {
+for (const path of ["/fonts/nt-somic.woff2", "/brand/emblem-light.webp", "/assets/plane.webp"]) {
   test("failed asset blocks export until retry: " + path, async ({ page }) => {
     await page.route("**" + path, (route) => route.abort());
     await page.reload();
