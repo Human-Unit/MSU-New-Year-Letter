@@ -3,6 +3,14 @@ import type { Style } from "../../../lib/cards/templates";
 export const gold = "#ffb947", ice = "#56caff", rose = "#ff4264", pearl = "#fff4cf";
 export const cobalt = "#527aff";
 export const duration = 5000;
+export const shells = [
+  { at: 650, side: -1, height: .62, color: gold },
+  { at: 1370, side: 1, height: .48, color: ice },
+  { at: 2110, side: -1, height: .53, color: rose },
+  { at: 2540, side: 1, height: .62, color: ice },
+  { at: 3370, side: -1, height: .60, color: gold },
+  { at: 3450, side: 1, height: .58, color: gold },
+];
 export type EffectQuality = "full" | "mobile" | "lite";
 export const limits = {
   full: { particles: 1200, digits: 420, rays: 80, close: 64 },

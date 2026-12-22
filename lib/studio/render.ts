@@ -1,5 +1,6 @@
 import * as Konva from "./konva";
-import { type Item, type Doc, colors, height } from "./model";
+import { type Item, type Doc, colors, height, nativeSize } from "./model";
+import { outline } from "./paths";
 
 type Pictures = Record<string, HTMLImageElement>;
 function picture(image: HTMLImageElement, w: number, h: number, o?: Item) {
@@ -23,9 +24,11 @@ function shape(o: Item, images: Pictures): Konva.Shape | Konva.Group {
   const fill = o.c;
   const pic = images[o.photo ? "user:" + o.photo : o.k];
   if (pic) {
-    const scale = (o.photo ? 820 : 620) / Math.max(pic.width, pic.height);
+    const scale = nativeSize(o.k) ? 1 : (o.photo ? 820 : 620) / Math.max(pic.width, pic.height);
     return picture(pic, pic.width * scale, pic.height * scale, o);
   }
+  const path = outline(o.k);
+  if (path) return new Konva.Path({ data: path.data, fill });
   switch (o.k) {
     case "text":
       return new Konva.Text({

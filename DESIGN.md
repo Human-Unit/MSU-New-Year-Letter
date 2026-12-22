@@ -303,6 +303,8 @@ components:
 
 [Компьютер](review/custom-desktop.png) · [Телефон](review/custom-mobile.png) · [Каталог](review/custom-library.png)
 
+В [зимней композиции](review/studio-winter.png) использованы фон «Зимние сумерки», снеговик, фонарь, хвоя и рябина. Новые предметы вставляются в исходном размере без увеличения. Гирлянда, салют, лес, искры, падающая звезда, сердце и шесть новых фигур используют один контур для миниатюры и экспорта. Цвет выбирается в свойствах слоя. Ширина сетки каталога на компьютере определяет число колонок.
+
 ### Interaction polish
 
 A committed pointer swipe uses the existing CSS settle transition; no second positional entrance is added to the same gesture. Discrete arrow or gallery navigation retains the ice-card entrance. The motion group is replaced on semantic changes, not on resolution upgrades. Pointer position updates and visual viewport events are coalesced per animation frame; gallery drawing and decorative parallax yield during live drags. The free studio uses matching restrained press feedback and a clearer header, with reduced-motion handling. The PNG renderer and illustration files are unchanged.
@@ -364,3 +366,13 @@ A committed pointer swipe uses the existing CSS settle transition; no second pos
 В конструкторе три подсказки по одной объясняют выбор открытки и рулетку, текст и подпись, отправку и скачивание. На телефоне подсказка стоит между шапкой и стопкой, на компьютере под инструментами в правой панели. Для подсказок в [мобильном](review/show/tutorial390.png) и [настольном](review/show/tutorial1440.png) редакторе используем кобальтовое стекло, белый NT Somic, светлую кнопку и трёхчастный индикатор. У каждого шага своя иллюстрация из каталога — самолётик, конверт или подарок. При высоте экрана до 520 px оставляем только текст и управление. Высоту всех шагов определяет самая длинная подсказка. Редактирование, прокрутка и экспорт остаются доступны. Пропуск и завершение возвращают фокус на «Ещё».
 
 У получателя повтор и управление эффектами стоят по сторонам от «Тебе открытка!». Светлая эмблема на мгновение появляется с бликом и искрами на месте заголовка, параллельно показу подарка. При отключённых эффектах или уменьшении движения остаётся статичный заголовок. После рулетки под кнопками видны малая эмблема и подпись «С любовью, Студенческий совет ФМГУ». Они относятся только к странице просмотра и не меняют содержание PNG и GIF. В полноэкранном просмотре слой снега вынесен за пределы сетки, чтобы колёсико не сдвигало лист.
+
+## Звук салюта
+
+В шапке просмотра динамик расположен рядом с управлением эффектами. Обе кнопки имеют область нажатия 44 × 44 px. При включении звука динамик становится кобальтовым на светлом стекле.
+
+Пятисекундная стереодорожка [fireworks-2027.mp3](public/assets/fireworks-2027.mp3) смонтирована под шесть близких залпов из `show.ts`. Слева и справа поочерёдно слышны старты, свист ракет, хлопки и отражения. После двойного финала остаётся треск искр. При изменении таймингов нужно пересвести дорожку и проверить совпадение ударов со вспышками через `tests/e2e/sound.spec.ts`.
+
+Файл загружается с сайта только по нажатию и декодируется через Web Audio. При ошибке загрузки, ожидании дольше двух секунд или ошибке декодирования используется локальный синтез. Диалоги и скрытие вкладки приостанавливают звук вместе с анимацией. При возврате воспроизведение продолжается с текущего кадра.
+
+В миксе использованы фрагменты записей Freesound под [CC0](https://creativecommons.org/publicdomain/zero/1.0/). Старты и дальние залпы взяты из [Firework Display](https://freesound.org/people/mike_stranks/sounds/409055/) от mike_stranks, треск из [Fireworks — Pop Pop Crackle](https://freesound.org/people/el_boss/sounds/588198/) от el_boss. Свист и удары взяты из работ Rudmer_Rotteveel [336008](https://freesound.org/people/Rudmer_Rotteveel/sounds/336008/), [336005](https://freesound.org/people/Rudmer_Rotteveel/sounds/336005/), [336009](https://freesound.org/people/Rudmer_Rotteveel/sounds/336009/) и [336011](https://freesound.org/people/Rudmer_Rotteveel/sounds/336011/). При монтаже изменены скорость и панорама, добавлены шум взлёта и реверберация.

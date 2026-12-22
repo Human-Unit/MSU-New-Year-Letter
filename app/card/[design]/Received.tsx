@@ -3,7 +3,8 @@ import { templates } from "../../../lib/cards/templates";
 import { Fireworks } from "./Fireworks";
 
 import { Reel } from "./Reel";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef, type RefObject } from "react";
+import { createSoundtrack, type Soundtrack } from "./sound";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { shortId, shortParts } from "../../../lib/cards/short-parts";
@@ -18,6 +19,56 @@ import "./recipient.css";
 import { useAssets } from "../../useAssets";
 
 const title = "Тебе открытка!";
+
+function SoundButton({ soundRef, onEnable }: {
+  soundRef: RefObject<Soundtrack | null>; onEnable: () => void;
+}) {
+  const [status, setStatus] = useState<"off" | "loading" | "on">("off");
+  const [unavailable, setUnavailable] = useState(false);
+  const mute = useCallback(() => {
+    soundRef.current?.close();
+    soundRef.current = null;
+    setStatus("off");
+  }, [soundRef]);
+  useEffect(() => {
+    const motion = matchMedia("(prefers-reduced-motion: reduce)");
+    motion.addEventListener("change", mute);
+    return () => {
+      motion.removeEventListener("change", mute);
+      mute();
+    };
+  }, [mute]);
+
+  function toggle() {
+    if (soundRef.current) return mute();
+    try {
+      const fail = () => {
+        if (soundRef.current === player) {
+          mute();
+          setUnavailable(true);
+        }
+      };
+      const player = createSoundtrack(fail);
+      soundRef.current = player;
+      setStatus("loading");
+      player.ready.then(() => {
+        if (soundRef.current !== player) return;
+        setStatus("on");
+        onEnable();
+      }, fail);
+    } catch {
+      setUnavailable(true);
+    }
+  }
+  const active = status !== "off";
+  const label = unavailable ? "Звук недоступен в этом браузере"
+    : status === "loading" ? "Отменить загрузку звука"
+    : active ? "Выключить звук салюта" : "Включить звук салюта";
+  return <button className="recipientEffects soundToggle" title={label} aria-label={label}
+    aria-pressed={active} aria-busy={status === "loading"} disabled={unavailable} onClick={toggle}>
+    <Icon name={active ? "volume" : "muted"} />
+  </button>;
+}
 
 function GreetingTitle() {
   return (
@@ -88,6 +139,8 @@ export function Received({ design, short }: { design: string; short?: string }) 
   const [rolling, spin] = useState(false);
   const finish = useCallback(() => spin(false), []);
   const [replay, repeat] = useState(0);
+  const [soundStart, restartShow] = useState(0);
+  const soundRef = useRef<Soundtrack | null>(null);
   const search = useSearchParams();
   const [effects, setEffects] = useState(search.get("still") !== "1");
   useEffect(() => {
@@ -155,7 +208,8 @@ export function Received({ design, short }: { design: string; short?: string }) 
   return (
     <main className="received" data-rolling={playing || undefined} data-roulette={!!card?.model.roulette || undefined} data-still={!effects || undefined}>
       <RecipientScene effects={effects} />
-      {card && !playing && <Fireworks design={templates[card.model.style].id} key={card.url + replay} enabled={effects} />}
+      {card && !playing && <Fireworks design={templates[card.model.style].id}
+        key={card.url + ":" + replay + ":" + soundStart} enabled={effects} soundRef={soundRef} />}
       <header>
         <div key={replay} className="giftHeading">
           <span className="giftSeal" aria-hidden="true">
@@ -166,11 +220,14 @@ export function Received({ design, short }: { design: string; short?: string }) 
           </span>
           <GreetingTitle />
         </div>
-        <div className="season">
-          {effects && card && <button disabled={playing} className="recipientEffects replay" aria-label={card.model.roulette ? "Повторить рулетку" : "Повторить фейерверк"} onClick={() => {
-            if (card.model.roulette && !matchMedia("(prefers-reduced-motion: reduce)").matches) spin(true);
-            repeat(n => n + 1);
-          }}>↻</button>}
+        {effects && card && <button disabled={playing} className="recipientEffects replay" aria-label={card.model.roulette ? "Повторить рулетку" : "Повторить фейерверк"} onClick={() => {
+          if (card.model.roulette && !matchMedia("(prefers-reduced-motion: reduce)").matches) spin(true);
+          repeat(n => n + 1);
+        }}>↻</button>}
+        <div className="effectControls">
+          {effects && card && !error && <SoundButton key={card.url} soundRef={soundRef} onEnable={() => {
+            restartShow(n => n + 1);
+          }} />}
           <button className="recipientEffects" aria-label={effects ? "Выключить эффекты" : "Включить эффекты"}
             aria-pressed={effects} onClick={() => { finish(); setEffects(value => !value); }}>
             <Icon name="preview" />

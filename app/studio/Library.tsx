@@ -1,4 +1,5 @@
-import { art, marks, backgrounds, type Item, type Kind } from "../../lib/studio/model";
+import { backgrounds, catalog, type Item, type Kind } from "../../lib/studio/model";
+import { outline } from "../../lib/studio/paths";
 import { greetings } from "../../lib/cards/greetings";
 import { Icon } from "../icons";
 import { useState } from "react";
@@ -27,8 +28,20 @@ const names = [
   "Лунный свет",
   "На мосту",
   "Город",
+  "Зимние сумерки",
 ];
 const thumb = (k: string) => "url(/assets/small/" + k + ".webp) center / contain no-repeat";
+
+function Thumbnail({ kind }: { kind: string }) {
+  const path = outline(kind);
+  if (path) return (
+    <svg aria-hidden="true" viewBox={path.viewBox} fill="currentColor">
+      <path d={path.data} />
+    </svg>
+  );
+  return kind in symbols ? symbols[kind as keyof typeof symbols]
+    : <span style={{ background: thumb(kind) }} />;
+}
 export function Library({
   bg,
   apply,
@@ -47,15 +60,7 @@ export function Library({
   close: () => void;
 }) {
   const [category, pick] = useState(4);
-  const elements = (
-    Object.keys({ ...art, ...marks }) as (keyof typeof art | keyof typeof marks)[]
-  ).filter((k) =>
-    active === 0
-      ? !Object.hasOwn(marks, k) && !["paper", "ribbon", "rip", "folds", "silver"].includes(k)
-      : active === 1
-        ? ["snow", "star", "crescent", "confetti", "ribbon", "rip", "folds", "silver"].includes(k)
-        : ["rect", "circle", "line", "slope"].includes(k),
-  );
+  const elements = active === 0 ? catalog.illustrations : active === 1 ? catalog.decor : catalog.shapes;
   return (
     <>
       <nav className="libraryNav" aria-label="Элементы">
@@ -143,18 +148,14 @@ export function Library({
             </div>
           ) : (
             <div className="tiles">
-              {elements.map((k) => (
+              {Object.entries(elements).map(([k, name]) => (
                 <button
                   key={k}
-                  title={{ ...art, ...marks }[k]}
-                  aria-label={{ ...art, ...marks }[k]}
-                  onClick={() => add(k)}
+                  title={name}
+                  aria-label={name}
+                  onClick={() => add(k as Kind)}
                 >
-                  {k in symbols ? (
-                    symbols[k as keyof typeof symbols]
-                  ) : (
-                    <span style={{ background: thumb(k) }} />
-                  )}
+                  <Thumbnail kind={k} />
                 </button>
               ))}
             </div>

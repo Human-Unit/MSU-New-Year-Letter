@@ -1,10 +1,13 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 
 import type { Style } from "../../../lib/cards/templates";
-import { cobalt, duration, gold, ice, limits, makeBursts, pearl, rose, type EffectQuality } from "./show";
+import { cobalt, duration, gold, ice, limits, makeBursts, pearl, rose, shells, type EffectQuality } from "./show";
+import type { Soundtrack } from "./sound";
 import { sampleYear } from "./year";
 
-export function Fireworks({ enabled, design }: { enabled: boolean; design: Style["id"] }) {
+export function Fireworks({ enabled, design, soundRef }: {
+  enabled: boolean; design: Style["id"]; soundRef: RefObject<Soundtrack | null>;
+}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const foreground = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -94,14 +97,7 @@ export function Fireworks({ enabled, design }: { enabled: boolean; design: Style
     };
 
     // Near shells project towards the camera. Each spark has its own depth.
-    const closeUps = [
-      { at: 650, side: -1, height: .62, color: gold },
-      { at: 1370, side: 1, height: .48, color: ice },
-      { at: 2110, side: -1, height: .53, color: rose },
-      { at: 2540, side: 1, height: .62, color: ice },
-      { at: 3370, side: -1, height: .60, color: gold },
-      { at: 3450, side: 1, height: .58, color: gold },
-    ].map(shell => ({
+    const closeUps = shells.map(shell => ({
       ...shell,
       sparks: Array.from({ length: limits[quality].close }, (_, i) => {
         const angle = i * 2.4 + Math.random() * .12;
@@ -243,6 +239,7 @@ export function Fireworks({ enabled, design }: { enabled: boolean; design: Style
     let frame = 0, last = 0, t = 0, done = false;
     function stop() {
       cancelAnimationFrame(frame);
+      soundRef.current?.stop();
       observerSize.disconnect();
       dialogs.disconnect();
       window.removeEventListener("scroll", measure);
@@ -263,9 +260,10 @@ export function Fireworks({ enabled, design }: { enabled: boolean; design: Style
         if (now - last > 28) slow += now - last > 48 ? 3 : 1;
         if (++samples > 72) slow = samples = 0;
       }
-      last = now;
       if (t >= duration || motion.matches) return stop();
       if (!w || !h) return stop();
+      if (!last) soundRef.current?.play(t);
+      last = now;
       if (quality !== "lite" && (root.hasAttribute("data-lite") || slow > 18)) {
         quality = "lite";
         bursts = makeBursts(design, quality);
@@ -393,6 +391,7 @@ export function Fireworks({ enabled, design }: { enabled: boolean; design: Style
     };
     function resume() {
       cancelAnimationFrame(frame);
+      soundRef.current?.stop();
       last = 0;
       const paused = document.hidden || !!root.querySelector("dialog[open]");
       for (const a of shakes) {
@@ -425,7 +424,7 @@ export function Fireworks({ enabled, design }: { enabled: boolean; design: Style
       stop();
       observer.disconnect();
     };
-  }, [enabled, design]);
+  }, [enabled, design, soundRef]);
   return (
     <>
       <canvas className="fireworks" ref={canvas} aria-hidden="true" />

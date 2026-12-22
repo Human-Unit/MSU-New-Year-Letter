@@ -247,6 +247,12 @@
   width: 100%;
   height: 100%;
 }
+.tiles button svg {
+  width: 78%;
+  height: 78%;
+  fill: currentColor;
+  stroke: none;
+}
 .tiles button:hover,
 .words button:hover,
 .layerTools button:hover {
@@ -514,7 +520,7 @@
   }
   .tiles,
   .samples {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(66px, 1fr));
   }
   .formatRow {
     justify-content: center;

@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   blank,
+  catalog,
   make,
   valid,
   resize,
@@ -12,6 +13,24 @@ import {
 const origin = "https://example.test";
 const item = make(blank, "text", { t: "С Новым годом, Дилшод!" });
 const doc = { ...blank, items: [item] };
+test("every catalog item survives a shared snapshot on the winter background", async () => {
+  const keys = Object.values(catalog).flatMap(group => Object.keys(group));
+  assert.equal(new Set(keys).size, keys.length);
+  for (const k of keys) {
+    const card = { ...blank, bg: "dusk", items: [make(blank, k)] };
+    const url = new URL(await studioLink(card, origin));
+    assert.deepEqual(await readStudio(url.hash), card);
+  }
+});
+test("edge decorations stay aligned on resize and respect manual placement", () => {
+  const items = ["pine", "rowan", "lights", "drift"].map(k => make(blank, k));
+  for (const fmt of ["stories", "square"]) {
+    const changed = resize({ ...blank, items }, fmt);
+    for (const o of changed.items) assert.equal(o.y, make(changed, o.k).y);
+  }
+  const moved = make(blank, "pine", { y: 225 });
+  assert.equal(resize({ ...blank, items: [moved] }, "square").items[0].y, 180);
+});
 test("studio coordinates and bounded coalesced history", () => {
   assert.equal(resize(doc, "stories").items[0].y, 960);
   assert.equal(resize(doc, "square").items[0].y, 540);

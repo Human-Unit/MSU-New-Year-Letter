@@ -398,5 +398,265 @@
       "height": 288,
       "size": 25728
     }
+  },
+  "fir": {
+    "width": 410,
+    "height": 426,
+    "area": {
+      "left": 56,
+      "top": 0,
+      "width": 323,
+      "height": 412
+    },
+    "full": {
+      "width": 323,
+      "height": 412,
+      "size": 68428
+    },
+    "small": {
+      "width": 135,
+      "height": 172,
+      "size": 11350
+    }
+  },
+  "snowman": {
+    "width": 426,
+    "height": 426,
+    "area": {
+      "left": 22,
+      "top": 5,
+      "width": 337,
+      "height": 406
+    },
+    "full": {
+      "width": 337,
+      "height": 406,
+      "size": 69580
+    },
+    "small": {
+      "width": 135,
+      "height": 163,
+      "size": 10222
+    }
+  },
+  "snowglobe": {
+    "width": 418,
+    "height": 426,
+    "area": {
+      "left": 39,
+      "top": 18,
+      "width": 316,
+      "height": 387
+    },
+    "full": {
+      "width": 316,
+      "height": 387,
+      "size": 71590
+    },
+    "small": {
+      "width": 135,
+      "height": 165,
+      "size": 10976
+    }
+  },
+  "mittens": {
+    "width": 410,
+    "height": 388,
+    "area": {
+      "left": 44,
+      "top": 28,
+      "width": 350,
+      "height": 353
+    },
+    "full": {
+      "width": 350,
+      "height": 353,
+      "size": 67046
+    },
+    "small": {
+      "width": 135,
+      "height": 136,
+      "size": 9718
+    }
+  },
+  "bow": {
+    "width": 426,
+    "height": 388,
+    "area": {
+      "left": 19,
+      "top": 24,
+      "width": 394,
+      "height": 353
+    },
+    "full": {
+      "width": 394,
+      "height": 353,
+      "size": 65588
+    },
+    "small": {
+      "width": 135,
+      "height": 121,
+      "size": 7458
+    }
+  },
+  "bells": {
+    "width": 418,
+    "height": 388,
+    "area": {
+      "left": 15,
+      "top": 16,
+      "width": 376,
+      "height": 349
+    },
+    "full": {
+      "width": 376,
+      "height": 349,
+      "size": 72668
+    },
+    "small": {
+      "width": 135,
+      "height": 125,
+      "size": 9366
+    }
+  },
+  "candy": {
+    "width": 410,
+    "height": 440,
+    "area": {
+      "left": 89,
+      "top": 13,
+      "width": 252,
+      "height": 412
+    },
+    "full": {
+      "width": 252,
+      "height": 412,
+      "size": 52714
+    },
+    "small": {
+      "width": 135,
+      "height": 221,
+      "size": 13434
+    }
+  },
+  "bullfinch": {
+    "width": 426,
+    "height": 440,
+    "area": {
+      "left": 16,
+      "top": 31,
+      "width": 387,
+      "height": 385
+    },
+    "full": {
+      "width": 387,
+      "height": 385,
+      "size": 67038
+    },
+    "small": {
+      "width": 135,
+      "height": 134,
+      "size": 8382
+    }
+  },
+  "lantern": {
+    "width": 418,
+    "height": 440,
+    "area": {
+      "left": 65,
+      "top": 7,
+      "width": 270,
+      "height": 412
+    },
+    "full": {
+      "width": 270,
+      "height": 412,
+      "size": 61574
+    },
+    "small": {
+      "width": 135,
+      "height": 206,
+      "size": 12632
+    }
+  },
+  "pine": {
+    "width": 366,
+    "height": 348,
+    "area": {
+      "left": 0,
+      "top": 0,
+      "width": 366,
+      "height": 348
+    },
+    "full": {
+      "width": 366,
+      "height": 348,
+      "size": 58412
+    },
+    "small": {
+      "width": 144,
+      "height": 137,
+      "size": 9660
+    }
+  },
+  "rowan": {
+    "width": 228,
+    "height": 223,
+    "area": {
+      "left": 0,
+      "top": 0,
+      "width": 228,
+      "height": 223
+    },
+    "full": {
+      "width": 228,
+      "height": 223,
+      "size": 36852
+    },
+    "small": {
+      "width": 144,
+      "height": 141,
+      "size": 14278
+    }
+  },
+  "gift": {
+    "width": 510,
+    "height": 292,
+    "area": {
+      "left": 0,
+      "top": 0,
+      "width": 510,
+      "height": 292
+    },
+    "full": {
+      "width": 510,
+      "height": 292,
+      "size": 49084
+    },
+    "small": {
+      "width": 144,
+      "height": 82,
+      "size": 5640
+    }
+  },
+  "dusk": {
+    "width": 1672,
+    "height": 941,
+    "area": {
+      "left": 0,
+      "top": 0,
+      "width": 1672,
+      "height": 941
+    },
+    "full": {
+      "width": 1672,
+      "height": 941,
+      "size": 188760
+    },
+    "small": {
+      "width": 144,
+      "height": 81,
+      "size": 2298
+    }
   }
 }

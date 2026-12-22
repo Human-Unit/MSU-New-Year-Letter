@@ -184,3 +184,33 @@ test("winter illustrations are available as studio layers", async ({ page }) => 
   }
   await expect(page.locator(".layerRow")).toHaveCount(2);
 });
+
+test("winter stickers, recolored vectors and dusk survive reload and sharing", async ({page, browser}) => {
+  await page.goto("/studio");
+  await ready(page);
+  await btn(page, "Снеговик").click();
+  await btn(page, "Фоны").click();
+  await btn(page, "Зимние сумерки").click();
+  await btn(page, "Декор").click();
+  await btn(page, "Еловая ветка").click();
+  await btn(page, "Гирлянда").click();
+  await btn(page, "Фигуры").click();
+  await btn(page, "Сугроб").click();
+  await btn(page, "Цвет #c11316").click();
+  await page.getByLabel("Формат холста").selectOption("square");
+  await ready(page);
+  const image = await png(page);
+  const pixels = await sharp(image).removeAlpha().raw().toBuffer();
+  expect([...pixels.subarray(-3)]).toEqual([193, 19, 22]);
+  await page.reload();
+  await expect(page.locator(".layerRow")).toHaveCount(4);
+  await ready(page);
+  await btn(page, "Поделиться").click();
+  const telegram = await page.locator("a[href*='t.me']").getAttribute("href");
+  const other = await browser.newPage();
+  await other.goto(new URL(telegram!).searchParams.get("url")!);
+  await ready(other);
+  const copy = await sharp(await png(other)).removeAlpha().raw().toBuffer();
+  expect(copy.equals(pixels)).toBe(true);
+  await other.close();
+});

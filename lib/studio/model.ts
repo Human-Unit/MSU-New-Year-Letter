@@ -1,7 +1,17 @@
 import { formats, type Format } from "../cards/model.ts";
 import { seal, unseal } from "../cards/link.ts";
 
-export const art = {
+const winterScenes = {
+  fir: "Нарядная ёлка",
+  snowman: "Снеговик",
+  snowglobe: "Снежный шар",
+  bullfinch: "Снегирь",
+  lantern: "Зимний фонарь",
+  mittens: "Варежки",
+  gift: "Подарок в снегу",
+};
+const illustrations = {
+  ...winterScenes,
   ruby: "Красный шар",
   sapphire: "Синий шар",
   plane: "Самолёт",
@@ -12,29 +22,57 @@ export const art = {
   stamp: "Марка",
   seal: "Печать",
   launch: "Самолёт с лентой",
+  city: "Зимний город",
+  moon: "Лунный свет",
+  bridge: "На мосту",
+  cocoa: "Какао для двоих",
+  diploma: "Дед Мороз с дипломом",
+};
+const winterDecor = {
+  bow: "Атласный бант",
+  bells: "Бубенцы",
+  candy: "Леденец",
+  pine: "Еловая ветка",
+  rowan: "Ветка рябины",
+};
+const ornaments = {
+  ...winterDecor,
   silver: "Серебро",
   ribbon: "Лента",
   folds: "Складки",
   rip: "Край бумаги",
-  city: "Зимний город",
-  moon: "Лунный свет",
-  bridge: "На мосту",
-  paper: "Бумага",
-  cocoa: "Какао для двоих",
-  diploma: "Дед Мороз с дипломом",
 };
-export const marks = {
+const accents = {
+  heart: "Сердце",
+  sparks: "Россыпь искр",
+  comet: "Падающая звезда",
+  burst: "Салют",
+  lights: "Гирлянда",
+  forest: "Еловый лес",
   snow: "Снежинка",
   star: "Искра",
   crescent: "Луна",
   confetti: "Конфетти",
+};
+const shapes = {
+  banner: "Лента для надписи",
+  bubble: "Облачко речи",
+  badge: "Зубчатый круг",
+  arch: "Арка",
+  drift: "Сугроб",
+  diamond: "Ромб",
   rect: "Прямоугольник",
   circle: "Круг",
   line: "Линия",
   slope: "Диагональ",
 };
+export const art = { ...illustrations, ...ornaments, paper: "Бумага", dusk: "Зимние сумерки" };
+export const marks = { ...accents, ...shapes };
+export const catalog = { illustrations, decor: { ...ornaments, ...accents }, shapes };
+export const nativeSize = (key: string) =>
+  Object.hasOwn(winterScenes, key) || Object.hasOwn(winterDecor, key);
 export const colors = ["#132fc1", "#3a53d1", "#c11316", "#101010", "#ffffff", "#eeeeee"];
-export const backgrounds = [...colors, "ice", "night", "paper", "moon", "bridge", "city"];
+export const backgrounds = [...colors, "ice", "night", "paper", "moon", "bridge", "city", "dusk"];
 export type Kind = keyof typeof art | keyof typeof marks | "text" | "photo";
 export type Item = {
   id: string;
@@ -71,26 +109,41 @@ export const label = (o: Item) =>
     : o.k === "photo"
       ? "Фото"
       : { ...art, ...marks }[o.k];
+// Start the cropped branches against their matching edges, leaving the centre free.
+function placement(k: Kind, h: number) {
+  switch (k) {
+    case "pine": return { x: 183, y: 174 };
+    case "rowan": return { x: 966, y: h - 111.5 };
+    case "lights": return { y: 130, s: 1.35 };
+    case "drift": return { y: h - 120 };
+    default: return { y: h / 2 };
+  }
+}
 export function make(d: Doc, k: Kind, values: Partial<Item> = {}): Item {
+  const h = height(d);
   return {
     id: uid(),
     k,
     x: 540,
-    y: height(d) / 2,
     s: 1,
     r: 0,
     a: 1,
     c:
       d.bg === "#132fc1" ||
-      ["night", "bridge", "moon", "#101010", "#3a53d1", "#c11316"].includes(d.bg)
+      ["night", "bridge", "moon", "dusk", "#101010", "#3a53d1", "#c11316"].includes(d.bg)
         ? "#ffffff"
         : "#132fc1",
+    ...placement(k, h),
     ...values,
   };
 }
 export function resize(d: Doc, fmt: Format): Doc {
-  const factor = formats[fmt].height / height(d);
-  return { ...d, fmt, items: d.items.map((o) => ({ ...o, y: o.y * factor })) };
+  const previous = height(d), next = formats[fmt].height;
+  const items = d.items.map((o) => ({
+    ...o,
+    y: o.y === placement(o.k, previous).y ? placement(o.k, next).y : o.y * (next / previous),
+  }));
+  return { ...d, fmt, items };
 }
 export function history<T>(value: T) {
   const past: T[] = [],

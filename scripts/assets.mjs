@@ -1,6 +1,6 @@
 // Offline packaging only. The site never reads the source PNGs.
 import sharp from "sharp";
-import { mkdir, readdir, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 
 // The largest mark on a 1080-wide export is 123 px tall. Keep the master untouched.
 await sharp("public/brand/emblem-light.png").resize({ height: 420 })
@@ -27,25 +27,35 @@ const widths = {
   bridge: 1080,
   cocoa: 1080,
   diploma: 960,
+  fir: 450,
+  snowman: 450,
+  snowglobe: 450,
+  mittens: 450,
+  bow: 450,
+  bells: 450,
+  candy: 450,
+  bullfinch: 450,
+  lantern: 450,
+  pine: 366,
+  rowan: 228,
+  gift: 510,
+  dusk: 1672,
 };
+const environment = new Set(["pine", "rowan", "gift", "dusk"]);
 const revised = new Set(["campus", "moon", "bridge"]);
 const metadata = {};
 await mkdir("public/assets/small", { recursive: true });
-const files = await readdir("design/sources");
 for (const [key, width] of Object.entries(widths)) {
-  const source = key + (revised.has(key) ? "-winter.png" : ".png");
-  if (!files.includes(source)) {
-    console.error("Missing source", key);
-    process.exitCode = 1;
-    continue;
-  }
-  const input = sharp("design/sources/" + source);
+  const source = environment.has(key)
+    ? "public/ice/" + key + ".avif"
+    : "design/sources/" + key + (revised.has(key) ? "-winter.png" : ".png");
+  const input = sharp(source);
   const info = await input.metadata();
   let left = 0,
     top = 0,
     right = info.width - 1,
     bottom = info.height - 1;
-  if (info.hasAlpha) {
+  if (info.hasAlpha && !environment.has(key)) {
     const alpha = await input.clone().extractChannel("alpha").raw().toBuffer();
     let l = right,
       t = bottom,
@@ -72,7 +82,7 @@ for (const [key, width] of Object.entries(widths)) {
     const output = await input
       .clone()
       .extract(area)
-      .resize({ width: small ? Math.ceil(width * 0.3) : width, withoutEnlargement: true })
+      .resize({ width: small ? (environment.has(key) ? 144 : Math.ceil(width * 0.3)) : width, withoutEnlargement: true })
       .webp({
         quality: small ? 77 : revised.has(key) || key === "paper" ? 84 : 91,
         alphaQuality: small ? 85 : 98,
