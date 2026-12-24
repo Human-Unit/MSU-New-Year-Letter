@@ -16,6 +16,7 @@ import { initial, formats, type Format, randomGreeting, selectStyle, type Model 
 import { createShareLink } from "../lib/cards/link";
 import { greetings } from "../lib/cards/greetings";
 import { count } from "../lib/cards/text-layout";
+import { pendingReply, clearReply } from "./reply";
 import { Roulette } from "./Roulette";
 import { CardPreview, Styles, type Result } from "./CardPreview";
 import { Actions } from "./Actions";
@@ -41,6 +42,16 @@ const hints = [
   ["Подари открытку", "Отправь ссылку или GIF через «Поделиться». Для PNG нажми «Сохранить».", "hand"],
 ] as const;
 const hintKey = "fmgu-guide-2027";
+let guideSeen = false;
+
+function rememberGuide() {
+  guideSeen = true;
+  try {
+    localStorage.setItem(hintKey, "1");
+  } catch {
+    try { sessionStorage.setItem(hintKey, "1"); } catch { /* Memory only. */ }
+  }
+}
 
 const desktopQuery = "(min-width: 760px)";
 function watchLayout(listener: () => void) {
@@ -66,9 +77,13 @@ function InitialRequests() {
 let modeDraft: Model | undefined;
 let modeDraftFollowsTheme = true;
 export default function Page() {
-  const [model, setModel] = useState<Model>(() => modeDraft ?? initial);
+  const [model, setModel] = useState<Model>(() => pendingReply ?? modeDraft ?? initial);
+  const [reply] = useState(() => !!pendingReply);
+  useEffect(() => {
+    if (reply) clearReply();
+  }, [reply]);
   // Never replace a deliberate preset selection or manually written message.
-  const followTheme = useRef(modeDraftFollowsTheme);
+  const followTheme = useRef(!reply && modeDraftFollowsTheme);
   const { assets, failed, reload, art, previewArt, artFailed, retryArt } = useAssets(model.style, true);
   const [result, report] = useState<Result>();
   const current = result?.model === model ? result : undefined;
@@ -107,6 +122,7 @@ export default function Page() {
     tab.opener = null;
     try {
       const url = new URL(await createShareLink(target, location.origin));
+      if (target.gift?.midnight) url.searchParams.set("preview", "1");
       if (!effects) url.searchParams.set("still", "1");
       tab.location.replace(url.href);
       document.getElementById("extra")?.hidePopover();
@@ -139,16 +155,22 @@ export default function Page() {
   const guide = useRef<HTMLElement>(null);
   const more = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    try {
-      if (sessionStorage.getItem(hintKey)) return;
-    } catch { /* Storage can be disabled in in-app browsers. */ }
-    const frame = requestAnimationFrame(() => setHint(0));
+    if (reply || guideSeen) return;
+    const frame = requestAnimationFrame(() => {
+      try {
+        if (localStorage.getItem(hintKey)) return;
+      } catch { /* Some embedded browsers only allow session storage. */ }
+      let dismissed = false;
+      try { dismissed = sessionStorage.getItem(hintKey) === "1"; } catch { /* Optional. */ }
+      // Migrate earlier dismissals and remember the first display even if the tab closes.
+      rememberGuide();
+      if (!dismissed) setHint(0);
+    });
     return () => cancelAnimationFrame(frame);
-  }, []);
+  }, [reply]);
 
   function dismissGuide() {
     setHint(null);
-    try { sessionStorage.setItem(hintKey, "1"); } catch { /* In-memory dismissal only. */ }
     more.current?.focus({ preventScroll: true });
   }
 
@@ -444,6 +466,7 @@ export default function Page() {
           <div popover="auto" id="extra" onToggle={() => setPreviewError("")}>
             <button onClick={() => {
               document.getElementById("extra")?.hidePopover();
+              rememberGuide();
               setHint(0);
               requestAnimationFrame(() => guide.current?.focus({ preventScroll: true }));
             }}>
@@ -616,7 +639,7 @@ export default function Page() {
             }}
           >
             <section id="section-0" className={expanded ? "expanded" : ""}>
-              <Roulette key={resetId} model={model} assets={assets} preview={previewGreeting}
+              <Roulette key={resetId} model={model} patch={patch} assets={assets} preview={previewGreeting}
                 error={previewError} clear={() => setPreviewError("")} />
               <Styles
                 format={model.format}
@@ -815,7 +838,7 @@ export default function Page() {
       </div>
       <dialog className="confirmation" ref={confirm} aria-labelledby="reset-title">
         <h2 id="reset-title">Сбросить открытку?</h2>
-        <p>Выбранный стиль, формат, текст и подпись вернутся к исходным значениям.</p>
+        <p>Стиль, формат, текст, подпись и настройки подарка вернутся к исходным значениям.</p>
         <form method="dialog">
           <button>Отмена</button>
           <button

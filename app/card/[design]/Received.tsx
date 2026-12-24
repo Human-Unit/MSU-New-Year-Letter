@@ -1,5 +1,8 @@
 "use client";
 import { templates } from "../../../lib/cards/templates";
+import { prepareReply } from "../../reply";
+import { Unwrap } from "./Unwrap";
+import { Celebration } from "./Celebration";
 import { Fireworks } from "./Fireworks";
 
 import { Reel } from "./Reel";
@@ -133,7 +136,12 @@ function LinkRecovery({ missing }: { missing: boolean }) {
 
 export function Received({ design, short }: { design: string; short?: string }) {
   const [failure, setFailure] = useState<0 | 404 | 503 | "missing" | "browser">(0);
-  const [card, setCard] = useState<{ model: Model; url: string } | null>();
+  const [loaded, setCard] = useState<{ model: Model; url: string } | null>();
+  const [sealed, setSealed] = useState(false);
+  const reveal = useCallback(() => setSealed(false), []);
+  const gift = loaded?.model.gift;
+  const card = sealed ? undefined : loaded;
+  const fireworks = !gift || gift.effect === "fireworks";
   const { assets, failed, reload, art, previewArt, artFailed, retryArt } = useAssets(card?.model.style);
   const [result, report] = useState<Result>();
   const [rolling, spin] = useState(false);
@@ -149,6 +157,7 @@ export function Received({ design, short }: { design: string; short?: string }) 
     async function load() {
       const v = ++version;
       const { origin, pathname } = location;
+      setSealed(false);
       setCard(undefined);
       controller?.abort();
       setFailure(0);
@@ -180,6 +189,7 @@ export function Received({ design, short }: { design: string; short?: string }) 
         }
         const model = await openLink(template, fragment);
         if (v === version) {
+          setSealed(!!(model.gift?.envelope || (model.gift?.midnight && Date.now() < new Date(2027, 0, 1).getTime())));
           spin(!!model.roulette && !matchMedia("(prefers-reduced-motion: reduce)").matches);
           setCard({ model, url: origin + pathname + hash });
         }
@@ -204,11 +214,12 @@ export function Received({ design, short }: { design: string; short?: string }) 
     : artFailed
       ? "Не удалось загрузить иллюстрацию."
       : current?.error;
-  const playing = rolling && effects && !error;
+  const playing = !!card && rolling && effects && !error;
   return (
     <main className="received" data-rolling={playing || undefined} data-roulette={!!card?.model.roulette || undefined} data-still={!effects || undefined}>
       <RecipientScene effects={effects} />
-      {card && !playing && <Fireworks design={templates[card.model.style].id}
+      {card && !playing && effects && gift && !fireworks && assets && (art || previewArt) && <Celebration key={card.url + replay} effect={gift.effect} />}
+      {card && !playing && fireworks && <Fireworks design={templates[card.model.style].id}
         key={card.url + ":" + replay + ":" + soundStart} enabled={effects} soundRef={soundRef} />}
       <header>
         <div key={replay} className="giftHeading">
@@ -220,12 +231,12 @@ export function Received({ design, short }: { design: string; short?: string }) 
           </span>
           <GreetingTitle />
         </div>
-        {effects && card && <button disabled={playing} className="recipientEffects replay" aria-label={card.model.roulette ? "Повторить рулетку" : "Повторить фейерверк"} onClick={() => {
+        {effects && card && <button disabled={playing} className="recipientEffects replay" aria-label={card.model.roulette ? "Повторить рулетку" : fireworks ? "Повторить фейерверк" : "Повторить эффект"} onClick={() => {
           if (card.model.roulette && !matchMedia("(prefers-reduced-motion: reduce)").matches) spin(true);
           repeat(n => n + 1);
         }}>↻</button>}
         <div className="effectControls">
-          {effects && card && !error && <SoundButton key={card.url} soundRef={soundRef} onEnable={() => {
+          {effects && fireworks && card && !error && <SoundButton key={card.url} soundRef={soundRef} onEnable={() => {
             restartShow(n => n + 1);
           }} />}
           <button className="recipientEffects" aria-label={effects ? "Выключить эффекты" : "Включить эффекты"}
@@ -234,7 +245,9 @@ export function Received({ design, short }: { design: string; short?: string }) 
           </button>
         </div>
       </header>
-      {card ? (
+      {sealed && loaded && gift ? (
+        <Unwrap key={loaded.url} gift={gift} effects={effects} preview={search.get("preview") === "1"} reveal={reveal} />
+      ) : card ? (
         <>
           <CardPreview
             key={card.url}
@@ -284,9 +297,12 @@ export function Received({ design, short }: { design: string; short?: string }) 
           )}
         </div>
       )}
-      <Link prefetch={false} className="own" href="/">
-        Создать свою открытку
-      </Link>
+      <div className="answerLinks">
+        {card && <Link prefetch={false} className="own reply" href="/" onNavigate={() => prepareReply(card.model)}>
+          Ответить открыткой
+        </Link>}
+        <Link prefetch={false} className="own" href="/">Создать свою открытку</Link>
+      </div>
       {card && <footer className="councilSign">
         <span className="logo" aria-hidden="true" />
         С любовью, Студенческий совет ФМГУ

@@ -20,8 +20,14 @@ export const initial = {
   showCredit: true,
   textScale: 100,
 };
+// Order is part of the V2/V3 wire format. Append new effects only.
+export const effects = ["fireworks", "confetti", "snow", "stars"] as const;
+export type Gift = { effect: typeof effects[number]; envelope: boolean; midnight: boolean };
+export const standardGift: Gift = { effect: "fireworks", envelope: false, midnight: false };
+
 export type Model = typeof initial & {
   // The base card is always the landing card. Only the preceding frames are extra.
+  gift?: Gift;
   roulette?: { style: number; draft?: string }[];
 };
 

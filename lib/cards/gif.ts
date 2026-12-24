@@ -1,3 +1,6 @@
+import { celebrate } from "./celebration";
+import { templates } from "./templates";
+import { makeBursts, shells } from "../../app/card/[design]/show";
 import type { GifInput } from "./gif-encoder";
 import { loadArt, loadAssets } from "./assets";
 import { formats, reelCards, type Model } from "./model";
@@ -45,7 +48,8 @@ function travelPosition(tick: number, travel: number, last: number) {
   return speed * (tick - start / 2);
 }
 
-export async function makeGif(model: Model, signal: AbortSignal, progress: (percent: number) => void) {
+export async function prepareScene(model: Model, signal: AbortSignal, progress: (percent: number) => void, video: boolean) {
+  const resolution = video ? 2 : 1;
   const frames = reelCards(model);
   const height = formats[model.format].height / 3;
   const landscape = new Image();
@@ -53,8 +57,9 @@ export async function makeGif(model: Model, signal: AbortSignal, progress: (perc
   const [assets, sky] = await Promise.all([
     loadAssets(), landscape.decode().then(() => landscape).catch(() => null),
   ]);
-  const stage = surface(width, height);
-  const ctx = stage.getContext("2d", { alpha: false, willReadFrequently: true })!;
+  const stage = surface(width * resolution, height * resolution);
+  const ctx = stage.getContext("2d", { alpha: false, willReadFrequently: !video })!;
+  ctx.scale(resolution, resolution);
   ctx.fillStyle = "#102455";
   ctx.fillRect(0, 0, width, height);
   if (sky) {
@@ -64,7 +69,7 @@ export async function makeGif(model: Model, signal: AbortSignal, progress: (perc
   }
   ctx.fillStyle = "#061c5544";
   ctx.fillRect(0, 0, width, height);
-  const backdrop = surface(width, height);
+  const backdrop = surface(stage.width, stage.height);
   backdrop.getContext("2d")!.drawImage(stage, 0, 0);
 
   // Sample all designs once so the same whites and blues stay stable between frames.
@@ -74,9 +79,9 @@ export async function makeGif(model: Model, signal: AbortSignal, progress: (perc
   const cards: HTMLCanvasElement[] = [];
   for (const [index, frame] of frames.entries()) {
     signal.throwIfAborted();
-    const art = await loadArt(frame.style, true);
+    const art = await loadArt(frame.style, !video || index < frames.length - 1);
     signal.throwIfAborted();
-    const card = surface(width, height);
+    const card = surface(stage.width, stage.height);
     renderCard(card, frame, assets, art);
     colors.drawImage(card, (index + 1) * 72, 0, 72, 96);
     cards.push(card);
@@ -87,10 +92,12 @@ export async function makeGif(model: Model, signal: AbortSignal, progress: (perc
   signal.throwIfAborted();
   const last = cards.length - 1;
   const travel = last ? Math.max(32, last * 8 + 16) : 0;
-  const end = travel + 60;
+  const end = travel + (video ? 210 : 60);
+  const alternative = model.gift?.effect !== "fireworks" && model.gift?.effect;
+  const show = video && !alternative ? makeBursts(templates[model.style].id, "mobile") : [];
   function draw(tick: number) {
     const seconds = tick * stepMs / 1000;
-    ctx.drawImage(backdrop, 0, 0);
+    ctx.drawImage(backdrop, 0, 0, width, height);
     ctx.fillStyle = "#ffffffc9";
     for (let i = 1; i <= 54; i++) {
       ctx.fillRect((i * 137 + 6 * Math.sin(i + seconds / .7)) % width,
@@ -98,8 +105,36 @@ export async function makeGif(model: Model, signal: AbortSignal, progress: (perc
     }
     const position = travelPosition(tick, travel, last);
     const finale = Math.max(0, tick - travel) * stepMs;
-    const zoom = Math.max(0, (finale - 1020) / 780);
+    const zoom = Math.min(1, Math.max(0, (finale - (video ? 3900 : 1020)) / (video ? 1000 : 780)));
     const reveal = zoom * zoom * (3 - 2 * zoom);
+    if (alternative) {
+      celebrate(ctx, alternative, width, height, finale / (video ? 1000 : 360));
+    }
+    // Fit the live template's shaped shells into the sky above the landing card.
+    if (show.length && finale) {
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      for (const cue of show) {
+        const age = (finale - cue.at) / 1000;
+        if (age < 0 || age > 1.4) continue;
+        const sky = cue.y < .3;
+        const x = width * (sky ? cue.x : cue.x < .5 ? .045 : .955);
+        const y = height * (sky ? .055 : cue.y);
+        const radius = sky ? height * .056 : width * cue.radius;
+        const distance = radius * (1 - Math.exp(-age * 4));
+        const fall = radius * cue.gravity * age ** 2;
+        for (const spark of cue.sparks) {
+          if (age >= spark.life) continue;
+          const px = x + distance * spark.dx, py = y + distance * spark.dy + fall;
+          ctx.globalAlpha = Math.min(.82, (spark.life - age) * 2) * (.76 + .24 * Math.cos(age * 24 + spark.phase));
+          ctx.fillStyle = spark.color;
+          ctx.fillRect(px - .8, py - .8, 1.6, 1.6);
+          ctx.globalAlpha *= .18;
+          ctx.fillRect(px - 2, py - 2, 4, 4);
+        }
+      }
+      ctx.restore();
+    }
     // Paint neighbours first so the card facing the viewer is always on top.
     const center = Math.round(position);
     for (const i of [center - 1, center + 1, center]) {
@@ -121,7 +156,7 @@ export async function makeGif(model: Model, signal: AbortSignal, progress: (perc
         ctx.stroke();
         ctx.clip();
       }
-      ctx.drawImage(cards[i], 0, 0);
+      ctx.drawImage(cards[i], 0, 0, width, height);
       ctx.restore();
     }
     if (last && !finale) {
@@ -139,16 +174,33 @@ export async function makeGif(model: Model, signal: AbortSignal, progress: (perc
       ctx.fill();
       ctx.restore();
     }
-    if (finale) {
+    if (alternative) return;
+    if (video) {
+      for (const { at, side, color, height: y } of shells) {
+        const elapsed = finale - at;
+        const x = width * (side < 0 ? .07 : .93);
+        const top = height * (at < 1600 ? .1 : at < 3000 ? y : .89);
+        if (elapsed > -380 && elapsed < 0) {
+          const trail = top + (height - top) * (-elapsed / 380) ** 2;
+          ctx.fillStyle = color;
+          ctx.fillRect(x, trail, 2, 14);
+        }
+        burst(ctx, x, top, elapsed / 1190, color);
+        burst(ctx, x, top, (elapsed - 155) / 815, "#fff2c7");
+      }
+    } else if (finale) {
       burst(ctx, 45, height * .075, finale / 980, sparks[0]);
       burst(ctx, 307, height * .07, (finale - 280) / 980, sparks[1]);
       burst(ctx, 26, height * .84, (finale - 490) / 980, sparks[2]);
       burst(ctx, 323, height * .89, (finale - 700) / 980, sparks[3]);
     }
-    return ctx.getImageData(0, 0, width, height).data;
   }
+  return { stage, ctx, end, draw, travelMs: travel * stepMs, stepMs,
+    input: { sample: colors.getImageData(0, 0, sample.width, sample.height).data, width, height } };
+}
 
-  const input = { sample: colors.getImageData(0, 0, sample.width, sample.height).data, width, height };
+export async function makeGif(model: Model, signal: AbortSignal, progress: (percent: number) => void) {
+  const { ctx, end, draw, input } = await prepareScene(model, signal, progress, false);
   let worker: Worker | undefined;
   let encode: ReturnType<typeof import("./gif-encoder").createEncoder> | undefined;
   // One frame in flight bounds memory even when encoding is slower than drawing.
@@ -172,9 +224,10 @@ export async function makeGif(model: Model, signal: AbortSignal, progress: (perc
     let percent = 15;
     for (let tick = 0; tick <= end; tick++) {
       signal.throwIfAborted();
-      const data = draw(tick);
+      draw(tick);
+      const data = ctx.getImageData(0, 0, width, input.height).data;
       const final = tick === end;
-      const delay = final ? 3000 : tick === 0 && last ? 340 : stepMs;
+      const delay = final ? 3000 : tick === 0 && model.roulette ? 340 : stepMs;
       const frame = { data, delay, final };
       const result = encode ? encode(frame) : await send(frame, [data.buffer]);
       if (result) {

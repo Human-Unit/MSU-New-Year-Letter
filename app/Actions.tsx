@@ -149,7 +149,7 @@ export function ShareMenu({
   const [info, setInfo] = useState("");
   const [manual, setManual] = useState("");
   const [instagram, setInstagram] = useState(false);
-  const sendFile = !!file && !model.roulette && canShare(file);
+  const sendFile = !!file && !model.roulette && !model.gift && canShare(file);
   const sendUrl = !!url && typeof navigator.share === "function" && !sendFile;
   useEffect(() => {
     const dialog = modal.current!;
@@ -217,6 +217,7 @@ export function ShareMenu({
                 ? "Для фото и больших композиций используй PNG. Если ссылка недоступна, сохрани изображение или отправь его через системное меню."
                 : "Не удалось создать ссылку. Открой сайт через HTTPS или отправь PNG."}
         </p>
+        {model.gift && <p className="privacy">Для открытия с эффектами отправь ссылку. Файлы можно посмотреть сразу.</p>}
         <div className="networks">
           {(["Telegram", "WhatsApp", "Instagram", "Facebook"] as const).map((network) =>
             network === "Instagram" ? (
@@ -248,7 +249,7 @@ export function ShareMenu({
         </div>
         {instagram && (
           <p className="igHelp">
-            {model.roulette ? "Скопируй ссылку и добавь её в историю Instagram с помощью стикера «Ссылка»." : "Сохрани PNG и выбери его в Instagram при создании истории или поста."}
+            {model.roulette || model.gift ? "Скопируй ссылку и добавь её в историю Instagram с помощью стикера «Ссылка»." : "Сохрани PNG и выбери его в Instagram при создании истории или поста."}
             {sendFile ? " Можно также выбрать Instagram в системном меню, если он доступен." : ""}
           </p>
         )}
@@ -257,6 +258,7 @@ export function ShareMenu({
             <Icon name="link" />
             Скопировать ссылку
           </button>
+          {!studio && (file || model.roulette) && <GifDownload model={model} video />}
           {!studio && file && <GifDownload model={model} />}
           {download && <button onClick={download}>
             <Icon name="save" />

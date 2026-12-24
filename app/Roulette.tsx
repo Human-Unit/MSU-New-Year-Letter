@@ -1,3 +1,4 @@
+import { GiftOptions } from "./GiftOptions";
 import { GifDownload } from "./GifDownload";
 import { useEffect, useRef, useState } from "react";
 import { blankWish, formats, initial, message, suggestedGreeting, validate, type Model } from "../lib/cards/model";
@@ -31,7 +32,8 @@ function DraftCard({ model, assets }: { model: Model; assets?: Assets }) {
   return <canvas className="rollFace" ref={ref} aria-hidden="true" width={540} height={formats[model.format].height / 2} />;
 }
 
-export function Roulette({ model, assets, preview, error, clear }: {
+export function Roulette({ model, assets, preview, error, clear, patch }: {
+  patch: (change: Partial<Model>) => void;
   model: Model;
   assets?: Assets;
   preview: (model: Model) => void;
@@ -87,6 +89,7 @@ export function Roulette({ model, assets, preview, error, clear }: {
       <button disabled={!assets || !!validate(model)} onClick={() => preview(model)}><Icon name="expand" />Предпросмотр</button>
       <button onClick={() => { clear(); setOpen(true); dialog.current?.showModal(); }}><Icon name="shuffle" />Рулетка</button>
     </div>
+    <GiftOptions gift={model.gift} patch={patch} />
     {!open && error && <p role="alert">{error}</p>}
     <dialog className="roulette" ref={dialog} aria-labelledby="rollTitle"
       onClose={() => { setOpen(false); clear(); }}
@@ -133,6 +136,7 @@ export function Roulette({ model, assets, preview, error, clear }: {
           </> : <strong>Выбери открытки в галерее</strong>}
         </div>
         <div className="rollBody" onChange={clear} onClick={clear}>
+          <GiftOptions gift={model.gift} patch={patch} />
           <div className="rollModes">
             <button aria-pressed={!individual} onClick={() => separate(false)}>Общий текст</button>
             <button aria-pressed={individual} onClick={() => separate(true)}>Для каждой</button>

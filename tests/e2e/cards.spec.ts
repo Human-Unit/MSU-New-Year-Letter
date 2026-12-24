@@ -366,10 +366,21 @@ test("responsive, keyboard and focus", async ({ page }) => {
     "Текст",
     "Подпись",
     "Формат",
+    "Пропустить",
+    "Далее",
+    "Предпросмотр",
+    "Рулетка",
   ]) {
     await page.keyboard.press("Tab");
     await expect(button(page, name)).toBeFocused();
   }
+  await page.keyboard.press("Tab");
+  await expect(page.locator("#section-0 .giftOptions summary")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
+  await expect(button(page, "Салют")).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Enter");
   await page.keyboard.press("Tab");
   await expect(button(page, "Фирменный")).toBeFocused();
   expect(await page.locator(":focus").evaluate((el) => getComputedStyle(el).outlineWidth)).toBe(
@@ -582,7 +593,7 @@ test("gallery keeps the focused thumbnail visible", async ({ page }) => {
         await button(page, "Все 16 стилей").click();
     }
     await expect(page.locator(".strip button:visible")).toHaveCount(16);
-    await button(page, "Формат").focus();
+    await page.locator("#section-0 .giftOptions summary").focus();
     for (const style of templates) {
       await page.keyboard.press("Tab");
       await expect(button(page, style.name)).toBeFocused();

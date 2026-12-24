@@ -38,6 +38,22 @@ for (const width of [320, 1440]) {
   });
 }
 
+test("the first display is remembered even without dismissal, including a new tab", async ({ page, context }) => {
+  await page.goto("/");
+  await expect(page.locator(".quickGuide")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => ({ ...localStorage }))).toEqual({ "fmgu-guide-2027": "1" });
+  await page.reload();
+  await expect(page.locator(".primary")).toBeEnabled();
+  await expect(page.locator(".quickGuide")).toHaveCount(0);
+  const next = await context.newPage();
+  await next.goto("/");
+  await expect(next.locator(".primary")).toBeEnabled();
+  await expect(next.locator(".quickGuide")).toHaveCount(0);
+  await next.getByRole("button", { name: "Ещё", exact: true }).click();
+  await next.getByRole("button", { name: "Как сделать открытку" }).click();
+  await expect(next.locator(".quickGuide")).toContainText("1 из 3");
+});
+
 test("recipient opens the gift directly and the signature fits below the card", async ({page, baseURL}) => {
   await page.emulateMedia({reducedMotion:"reduce"});
   for (const format of ["stories","post","square"] as const) {

@@ -1,5 +1,5 @@
 import { maxTokenChars, rouletteBytes, singleCardBytes } from "./link-limits.ts";
-import { formats, initial, message, validate, type Format, type Model } from "./model.ts";
+import { effects, formats, initial, message, validate, type Format, type Model } from "./model.ts";
 import { templates } from "./templates.ts";
 import { greetings } from "./greetings.ts";
 import { loveGreetings } from "./love-v2.ts";
@@ -71,17 +71,30 @@ function readFrames(input: unknown, base: Model) {
   });
 }
 
+function giftSettings(value: unknown) {
+  if (!Array.isArray(value) || value.length !== 2) throw Error("gift");
+  const [id, flags] = value;
+  if (!Number.isInteger(id) || !effects[id] || !Number.isInteger(flags) || flags < 0 || flags > 3)
+    throw Error("gift");
+  return { effect: effects[id], envelope: !!(flags & 1), midnight: !!(flags & 2) };
+}
+
 function snapshotJson(m: Model, preset: number) {
   const fields: unknown[] = [!m.custom && preset >= 0 ? preset : message(m), m.recipient, m.sender];
-  // Optional fourth field preserves the existing V2 layout for default cards.
-  if (m.roulette) {
-    const frames = m.roulette.map(({ style, draft }) => draft === undefined
+  // Preserve existing layouts. A null reel reserves slot six on single gifts.
+  if (m.roulette || m.gift) {
+    const frames = m.roulette?.map(({ style, draft }) => draft === undefined
       ? templates[style].id : [templates[style].id, draft]);
-    readFrames(frames, m);
-    fields.push(Number(m.showCredit), m.textScale, frames);
+    if (frames) readFrames(frames, m);
+    fields.push(Number(m.showCredit), m.textScale, frames ?? null);
   } else if (m.textScale !== 100) fields.push(Number(m.showCredit), m.textScale);
   else if (m.showCredit === false) fields.push(0);
   else while (fields.length > 1 && fields.at(-1) === "") fields.pop();
+  if (m.gift) {
+    const options = [effects.indexOf(m.gift.effect), Number(m.gift.envelope) + 2 * Number(m.gift.midnight)];
+    giftSettings(options);
+    fields.push(options);
+  }
   const json = JSON.stringify(fields);
   if (encoder.encode(json).length > (m.roulette ? rouletteBytes : singleCardBytes)) throw Error("size");
   return json;
@@ -101,7 +114,7 @@ export async function createShareLink(m: Model, origin: string, original?: strin
   if (validate(m)) throw Error("invalid");
   const preset = presetTexts.indexOf(message(m));
   const url = new URL("/c/" + compactCode(m), origin);
-  if (!m.roulette && !m.custom && preset >= 0 && !m.recipient && !m.sender && m.showCredit !== false && m.textScale === 100) {
+  if (!m.gift && !m.roulette && !m.custom && preset >= 0 && !m.recipient && !m.sender && m.showCredit !== false && m.textScale === 100) {
     url.hash = "p" + preset.toString(36);
     return url.href;
   }
@@ -152,7 +165,7 @@ export async function openLink(design: string, hash: string): Promise<Model> {
     : hash.startsWith("#p") ? catalogueFields(hash)
     : null;
   if (!Array.isArray(fields) || (fields.length !== 4 && fields.length !== 5 &&
-    !((fields.length === 6 || fields.length === 7) && /^#v[23]\./.test(hash)))) throw Error("fields");
+    !((fields.length >= 6 && fields.length <= 8) && /^#v[23]\./.test(hash)))) throw Error("fields");
   const [text, recipient, sender, custom, showCredit = true, textScale = 100] = fields;
   if (
     typeof text !== "string" ||
@@ -176,7 +189,9 @@ export async function openLink(design: string, hash: string): Promise<Model> {
       });
   }
   if (validate(model)) throw Error("invalid");
-  if (fields.length === 7) model.roulette = readFrames(fields[6], model);
+  if (fields.length === 8) model.gift = giftSettings(fields[7]);
+  if (fields.length === 7 || (fields.length === 8 && fields[6] !== null))
+    model.roulette = readFrames(fields[6], model);
   return model;
 }
 
@@ -221,8 +236,8 @@ async function openCompact(design: string, token: string, cyrillic = false) {
   if (body.length > rouletteBytes) throw Error("size");
   const json = cyrillic ? readCyrillicJson(body) : new TextDecoder("utf-8", { fatal: true }).decode(body);
   const fields: unknown = JSON.parse(json);
-  if (!Array.isArray(fields) || fields.length < 1 || fields.length > 6) throw Error("fields");
-  const limit = fields.length === 6 ? rouletteBytes : singleCardBytes;
+  if (!Array.isArray(fields) || fields.length < 1 || fields.length > 7) throw Error("fields");
+  const limit = fields.length >= 6 && Array.isArray(fields[5]) ? rouletteBytes : singleCardBytes;
   const jsonBytes = cyrillic ? encoder.encode(JSON.stringify(fields)).length : body.length;
   if (body.length > limit || jsonBytes > limit) throw Error("size");
   const [value, recipient = "", sender = "", hidden, scale] = fields;
