@@ -1,5 +1,5 @@
 import { GiftOptions } from "./GiftOptions";
-import { GifDownload } from "./GifDownload";
+import { SaveMenu } from "./SaveMenu";
 import { useEffect, useRef, useState } from "react";
 import { blankWish, formats, initial, message, suggestedGreeting, validate, type Model } from "../lib/cards/model";
 import { count } from "../lib/cards/text-layout";
@@ -41,6 +41,7 @@ export function Roulette({ model, assets, preview, error, clear, patch }: {
   clear: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const [saving, setSaving] = useState(false);
   const [open, setOpen] = useState(false);
   const [selected, select] = useState(all);
   const [landing, setLanding] = useState<number>();
@@ -175,11 +176,14 @@ export function Roulette({ model, assets, preview, error, clear, patch }: {
         <div className="rollFooter">
           {(warning || error) && <p role="alert">{warning || error}</p>}
           <button disabled={!!warning || !assets} onClick={() => send(true)}><Icon name="preview" />Предпросмотр</button>
-          <GifDownload model={target} compact disabled={!!warning || !assets} />
+          <button aria-haspopup="dialog" disabled={!!warning || !assets} onClick={() => setSaving(true)}>
+            <Icon name="save" />Сохранить
+          </button>
           <button disabled={!!warning || !assets} onClick={() => send(false)}><Icon name="share" />Поделиться</button>
         </div>
       </>}
     </dialog>
+    {saving && <SaveMenu model={target} close={() => setSaving(false)} />}
     {link && <ShareMenu studio={false} model={target}
       link={link} close={() => setLink(undefined)} />}
   </>;

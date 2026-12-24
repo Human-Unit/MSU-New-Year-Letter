@@ -1,4 +1,4 @@
-import { GifDownload } from "./GifDownload";
+import { SaveMenu, SaveOptions } from "./SaveMenu";
 import { useState, useEffect, useRef } from "react";
 import { canShare } from "../lib/cards/export";
 import { shareCard } from "../lib/cards/share-card";
@@ -38,6 +38,7 @@ export function Actions({
   }, [file]);
 
   const [open, setOpen] = useState(false);
+  const [saving, setSaving] = useState<File>();
   const [snapshot, setSnapshot] = useState<{ file: File; url: Promise<string> }>();
   const burst = useRef<HTMLSpanElement>(null);
   function download() {
@@ -66,13 +67,15 @@ export function Actions({
       file,
       message: "PNG готов. Если файл не скачался, открой PNG и сохрани изображение.",
     });
+    setSaving(undefined);
     setOpen(false);
   }
   return (
     <>
       <div className="dock">
         <fieldset className="actions" disabled={!current} aria-label="Экспорт открытки">
-          <button className="primary" aria-label="Сохранить открытку" onClick={download}>
+          <button className="primary" aria-label="Сохранить открытку" aria-haspopup={studioLink ? undefined : "dialog"}
+            onClick={studioLink ? download : () => setSaving(file)}>
             <span aria-hidden="true" ref={burst} className="savedSpark">
               ✦ ˚ ✧
             </span>
@@ -112,6 +115,7 @@ export function Actions({
           {retry && <button onClick={retry}>Повторить</button>}
         </div>
       </div>
+      {file && saving === file && <SaveMenu model={model} download={download} close={() => setSaving(undefined)} />}
       {open && file && snapshot?.file === file && (
         <ShareMenu
           model={model}
@@ -149,8 +153,9 @@ export function ShareMenu({
   const [info, setInfo] = useState("");
   const [manual, setManual] = useState("");
   const [instagram, setInstagram] = useState(false);
-  const sendFile = !!file && !model.roulette && !model.gift && canShare(file);
-  const sendUrl = !!url && typeof navigator.share === "function" && !sendFile;
+  const sendFile = !!file && canShare(file);
+  const instantPhoto = sendFile && !model.roulette && !model.gift?.midnight && !model.gift?.envelope;
+  const sendUrl = !!url && typeof navigator.share === "function" && (!sendFile || !!model.gift || !!model.roulette);
   useEffect(() => {
     const dialog = modal.current!;
     dialog.showModal();
@@ -176,15 +181,17 @@ export function ShareMenu({
       setInfo("Выдели и скопируй вручную.");
     }
   }
-  async function share() {
+  async function share(asFile: boolean) {
     setInfo("");
     setManual("");
     try {
-      if (sendFile && file) await navigator.share({ files: [file] });
+      if (asFile && file) await navigator.share({ files: [file] });
       else if (sendUrl) await navigator.share({ url });
     } catch (e) {
       if (e instanceof Error && e.name === "AbortError") return;
-      setInfo("Не удалось поделиться. Сохрани PNG или скопируй ссылку.");
+      setInfo(asFile
+        ? "Не удалось передать фото. Сохрани его и выбери из галереи."
+        : "Не удалось поделиться. Скопируй ссылку.");
     }
   }
   const links = url ? socialLinks(url) : null;
@@ -205,7 +212,7 @@ export function ShareMenu({
             <Icon name="close" />
           </button>
         </div>
-        <p className="privacy">
+        <p className="privacy" hidden={instagram}>
           {url === undefined
             ? "Готовим ссылку…"
             : url
@@ -217,17 +224,20 @@ export function ShareMenu({
                 ? "Для фото и больших композиций используй PNG. Если ссылка недоступна, сохрани изображение или отправь его через системное меню."
                 : "Не удалось создать ссылку. Открой сайт через HTTPS или отправь PNG."}
         </p>
-        {model.gift && <p className="privacy">Для открытия с эффектами отправь ссылку. Файлы можно посмотреть сразу.</p>}
+        {model.gift && !instagram && <p className="privacy">Для открытия с эффектами отправь ссылку. Файлы можно посмотреть сразу.</p>}
         <div className="networks">
           {(["Telegram", "WhatsApp", "Instagram", "Facebook"] as const).map((network) =>
             network === "Instagram" ? (
               <button
                 key={network}
                 aria-expanded={instagram}
+                title={instantPhoto && !instagram ? "Открыть меню телефона с фото" : undefined}
                 onClick={() => {
                   setInstagram(!instagram);
                   setInfo("");
                   setManual("");
+                  // Invoke native sharing within the tap, even if the link is still loading.
+                  if (!instagram && instantPhoto) void share(true);
                 }}
               >
                 <Icon name={network} />
@@ -248,23 +258,28 @@ export function ShareMenu({
           )}
         </div>
         {instagram && (
-          <p className="igHelp">
-            {model.roulette || model.gift ? "Скопируй ссылку и добавь её в историю Instagram с помощью стикера «Ссылка»." : "Сохрани PNG и выбери его в Instagram при создании истории или поста."}
-            {sendFile ? " Можно также выбрать Instagram в системном меню, если он доступен." : ""}
-          </p>
+          <section className="igHelp" aria-label="Истории Instagram">
+            <h3>В историю Instagram</h3>
+            <p>{sendFile || (!studio && !!navigator.share)
+              ? "Выбери Instagram → «Истории» в меню телефона. Если доступны только сообщения, сохрани файл и добавь его в историю из галереи."
+              : "Сохрани файл на телефон и выбери его в Instagram при создании истории."}</p>
+            {(model.gift?.midnight || model.gift?.envelope) && <p>Файл сразу покажет открытку. Для таймера или конверта добавь ссылку стикером «Ссылка».</p>}
+            {sendFile && <button className="shareFile" onClick={() => share(true)}>
+              <Icon name="share" />{model.roulette ? "Поделиться финальным фото" : "Поделиться фото"}
+            </button>}
+          </section>
         )}
-        <div className="shareList">
+        <div className="shareList" hidden={instagram && !studio && !model.gift?.midnight && !model.gift?.envelope}>
           <button disabled={!url} onClick={() => copy(url!, "Ссылка скопирована")}>
             <Icon name="link" />
             Скопировать ссылку
           </button>
-          {!studio && (file || model.roulette) && <GifDownload model={model} video />}
-          {!studio && file && <GifDownload model={model} />}
-          {download && <button onClick={download}>
+          {studio && download && <button onClick={download}>
             <Icon name="save" />
             Сохранить изображение
           </button>}
           <button
+            hidden={instagram}
             disabled={studio && !message(model).trim()}
             onClick={() =>
               copy(
@@ -278,12 +293,12 @@ export function ShareMenu({
             <Icon name="text" />
             Скопировать текст публикации
           </button>
-          {(sendFile || sendUrl) && (
-            <button onClick={share}>
-              <Icon name="share" />
-              Системное меню {sendFile ? "(PNG)" : "(ссылка)"}
-            </button>
-          )}
+          {sendUrl && !instagram && <button onClick={() => share(false)}>
+            <Icon name="share" />Системное меню (ссылка)
+          </button>}
+          {sendFile && !instagram && <button onClick={() => share(true)}>
+            <Icon name="share" />Системное меню (PNG)
+          </button>}
         </div>
         <p role="status" className="feedback">
           {info}
@@ -299,6 +314,7 @@ export function ShareMenu({
             }}
           />
         )}
+        {!studio && <SaveOptions model={model} download={download} instagram={instagram} />}
       </div>
     </dialog>
   );

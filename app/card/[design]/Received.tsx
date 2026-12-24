@@ -13,7 +13,7 @@ import { useSearchParams } from "next/navigation";
 import { shortId, shortParts } from "../../../lib/cards/short-parts";
 import { maxTokenChars } from "../../../lib/cards/link-limits";
 import { compactDesign, openLink } from "../../../lib/cards/link";
-import type { Model } from "../../../lib/cards/model";
+import { effectLabels, type Gift, type Model } from "../../../lib/cards/model";
 import { CardPreview, type Result } from "../../CardPreview";
 import { Actions } from "../../Actions";
 import { Icon } from "../../icons";
@@ -23,7 +23,8 @@ import { useAssets } from "../../useAssets";
 
 const title = "Тебе открытка!";
 
-function SoundButton({ soundRef, onEnable }: {
+function SoundButton({ soundRef, onEnable, effect }: {
+  effect: Gift["effect"];
   soundRef: RefObject<Soundtrack | null>; onEnable: () => void;
 }) {
   const [status, setStatus] = useState<"off" | "loading" | "on">("off");
@@ -51,7 +52,7 @@ function SoundButton({ soundRef, onEnable }: {
           setUnavailable(true);
         }
       };
-      const player = createSoundtrack(fail);
+      const player = createSoundtrack(fail, effect);
       soundRef.current = player;
       setStatus("loading");
       player.ready.then(() => {
@@ -66,7 +67,8 @@ function SoundButton({ soundRef, onEnable }: {
   const active = status !== "off";
   const label = unavailable ? "Звук недоступен в этом браузере"
     : status === "loading" ? "Отменить загрузку звука"
-    : active ? "Выключить звук салюта" : "Включить звук салюта";
+    : (active ? "Выключить звук " : "Включить звук ") +
+      (effect === "fireworks" ? "салюта" : "эффекта «" + effectLabels[effect] + "»");
   return <button className="recipientEffects soundToggle" title={label} aria-label={label}
     aria-pressed={active} aria-busy={status === "loading"} disabled={unavailable} onClick={toggle}>
     <Icon name={active ? "volume" : "muted"} />
@@ -218,7 +220,7 @@ export function Received({ design, short }: { design: string; short?: string }) 
   return (
     <main className="received" data-rolling={playing || undefined} data-roulette={!!card?.model.roulette || undefined} data-still={!effects || undefined}>
       <RecipientScene effects={effects} />
-      {card && !playing && effects && gift && !fireworks && assets && (art || previewArt) && <Celebration key={card.url + replay} effect={gift.effect} />}
+      {card && !playing && effects && gift && !fireworks && assets && (art || previewArt) && <Celebration key={card.url + ":" + replay + ":" + soundStart} effect={gift.effect} soundRef={soundRef} />}
       {card && !playing && fireworks && <Fireworks design={templates[card.model.style].id}
         key={card.url + ":" + replay + ":" + soundStart} enabled={effects} soundRef={soundRef} />}
       <header>
@@ -236,7 +238,7 @@ export function Received({ design, short }: { design: string; short?: string }) 
           repeat(n => n + 1);
         }}>↻</button>}
         <div className="effectControls">
-          {effects && fireworks && card && !error && <SoundButton key={card.url} soundRef={soundRef} onEnable={() => {
+          {effects && card && !error && <SoundButton effect={gift?.effect ?? "fireworks"} key={card.url} soundRef={soundRef} onEnable={() => {
             restartShow(n => n + 1);
           }} />}
           <button className="recipientEffects" aria-label={effects ? "Выключить эффекты" : "Включить эффекты"}

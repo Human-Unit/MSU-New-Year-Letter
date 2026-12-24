@@ -22,6 +22,9 @@ export const initial = {
 };
 // Order is part of the V2/V3 wire format. Append new effects only.
 export const effects = ["fireworks", "confetti", "snow", "stars"] as const;
+export const effectLabels = { fireworks: "Салют", confetti: "Конфетти", snow: "Метель", stars: "Звёзды" };
+export const effectTrack = (effect: Gift["effect"] = "fireworks") =>
+  `/assets/${effect}-2027.mp3` + (effect === "confetti" ? "?v=3" : "");
 export type Gift = { effect: typeof effects[number]; envelope: boolean; midnight: boolean };
 export const standardGift: Gift = { effect: "fireworks", envelope: false, midnight: false };
 

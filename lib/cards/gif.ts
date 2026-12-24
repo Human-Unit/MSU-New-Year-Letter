@@ -174,7 +174,10 @@ export async function prepareScene(model: Model, signal: AbortSignal, progress: 
       ctx.fill();
       ctx.restore();
     }
-    if (alternative) return;
+    if (alternative) {
+      celebrate(ctx, alternative, width, height, finale / (video ? 1000 : 360), true);
+      return;
+    }
     if (video) {
       for (const { at, side, color, height: y } of shells) {
         const elapsed = finale - at;

@@ -57,7 +57,8 @@ for (const path of ["/fonts/nt-somic.woff2", "/brand/emblem-light.webp", "/asset
 }
 
 async function download(page: Page, height = 1920) {
-  const [download] = await Promise.all([page.waitForEvent("download"), save(page).click()]);
+  await save(page).click();
+  const [download] = await Promise.all([page.waitForEvent("download"), button(page, "Сохранить изображение").click()]);
   expect(download.suggestedFilename()).toBe("fmgu-newyear-2027.png");
   const data = await readFile(await download.path());
   expect(data.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");

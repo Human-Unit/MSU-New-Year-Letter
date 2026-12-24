@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
-import { effects, standardGift, type Gift, type Model } from "../lib/cards/model";
+import { effectLabels as labels, effects, standardGift, type Gift, type Model } from "../lib/cards/model";
 import { Icon } from "./icons";
 import "./gift-options.css";
 
-const labels = { fireworks: "Салют", confetti: "Конфетти", snow: "Метель", stars: "Звёзды" };
 const paths = {
   fireworks: "M12 3V8M12 16V21M3 12H8M16 12H21M5 5L9 9M15 15L19 19M5 19L9 15M15 9L19 5",
   confetti: "M3 21L7 9L15 17ZM6 14L10 18M12 12L17 7M10 7Q13 5 11 2M16 13Q18 10 22 12M19 3L20 4M20 17L21 18",

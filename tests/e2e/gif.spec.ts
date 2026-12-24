@@ -30,12 +30,15 @@ test("mobile roulette exports locally, invalidates the GIF and keeps the selecte
   await page.getByText("Рулетка", {exact:true}).click();
   await page.getByText("Для каждой").click();
   const worker = page.waitForEvent("worker");
+  await page.locator(".rollFooter").getByText("Сохранить").click();
   const first = await saveGif(page, 640);
   await worker;
+  await page.locator(".saveMenu").getByLabel("Закрыть").click();
   await page.locator(".rollPick").nth(2).click();
   await page.getByText("Сделать финальной").click();
   await expect(page.getByText("Открыть GIF")).toHaveCount(0);
   await page.locator("#rollText").fill("Новый финал");
+  await page.locator(".rollFooter").getByText("Сохранить").click();
   const second = await saveGif(page, 640);
   expect(second.equals(first)).toBe(false);
   expect(writes).toEqual([]);

@@ -1,0 +1,120 @@
+.saveOptions {
+  display: grid;
+  gap: 4px;
+  color: #101b37;
+  margin-top: 14px;
+}
+.feedback + .saveOptions { padding-top: 12px; border-top: 1px solid #ffffffba; }
+.saveOptions button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-radius: 12px;
+  text-align: left;
+  font-weight: 650;
+  font-size: 17px;
+  line-height: 1.2;
+  transition: background-color .18s ease;
+}
+.saveRow { padding: 14px 12px; width: 100%; }
+.saveRow span { flex: 1; }
+.saveRow small {
+  display: block;
+  color: #344767;
+  font-size: 14px;
+  font-weight: 500;
+  margin-top: 4px;
+}
+.saveRow svg { color: #132fc1; flex: none; }
+.saveRow svg:last-child { width: 19px; }
+.saveRow + .saveRow { position: relative; }
+.saveRow + .saveRow::before {
+  content: "";
+  position: absolute;
+  inset: -2px 12px auto 48px;
+  height: 1px;
+  background: #cdd8f6;
+}
+.saveVideo {
+  border-radius: 18px;
+  background: linear-gradient(115deg, var(--blue), #092cb6 58%, var(--soft));
+  box-shadow: inset 0 1px 3px #ffffff94, 0 4px 12px #132fc11a;
+  padding: 4px;
+  color: white;
+}
+.saveVideo .saveRow svg, .saveVideo small { color: inherit; }
+.saveVideo button:focus-visible { outline: 2px solid white; outline-offset: -3px; }
+.saveVideo .saveSound {
+  width: 100%;
+  background: #ffffff1a;
+  padding: 10px 12px;
+  font-size: 15px;
+  font-weight: 550;
+  min-height: 46px;
+}
+.saveSound i {
+  margin-left: auto;
+  padding: 3px;
+  width: 42px;
+  border-radius: 12px;
+  background: #081f8a;
+  box-shadow: inset 0 0 0 1px #ffffffa8;
+}
+.saveSound i::after {
+  content: "";
+  display: block;
+  height: 18px;
+  width: 18px;
+  border-radius: 50%;
+  background: white;
+}
+.saveSound[aria-checked=true] i { background: white; }
+.saveSound[aria-checked=true] i::after { transform: translateX(18px); background: #132fc1; }
+@media (prefers-reduced-motion: no-preference) {
+  .saveSound i::after { transition: transform .18s ease; }
+}
+@media (hover: hover) {
+  .saveRow:hover { background: #ffffff77; }
+  .saveVideo button:hover { background: #ffffff25; }
+}
+.shareList button[hidden] { display: none; }
+.igHelp h3 { font-size: 18px; margin: 0 0 4px; }
+.igHelp p + p { margin-top: 6px; }
+.igHelp .shareFile, .saveOptions .shareFile {
+  justify-content: center;
+  gap: 8px;
+  background: var(--blue);
+  color: white;
+  width: 100%;
+  font-size: 16px;
+  font-weight: 650;
+  padding: 12px;
+  min-height: 48px;
+  border-radius: 12px;
+  margin-top: 8px;
+}
+.igHelp .shareFile {
+  background: white;
+  color: var(--blue);
+  box-shadow: inset 0 0 0 1px #b4c0e3;
+}
+.saveVideo .shareFile {
+  background: transparent;
+  min-height: 62px;
+  margin: 0;
+  font-size: 17px;
+}
+.saveVideo .fileError { color: white; }
+.fileError { color: #192e61; font-size: 14px; padding: 8px; }
+.saveFeedback {
+  text-align: center;
+  color: #192e61;
+  padding: 8px;
+  font-size: 15px;
+}
+.saveFeedback progress { display: block; width: 100%; height: 10px; accent-color: #132fc1; margin: 6px 0; }
+.saveFeedback a { color: #132fc1; font-weight: 650; text-decoration: underline; }
+@media (max-width: 360px) {
+  .saveMenu .shareTop h2 { font-size: 19px; }
+  .saveOptions button { gap: 8px; padding-inline: 8px; }
+}

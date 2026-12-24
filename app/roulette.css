@@ -157,11 +157,9 @@ dialog.roulette {
   .rollScene { min-height: 0; }
 }
 
-.roulette .rollFooter { grid-template-columns: minmax(0,1.12fr) 54px minmax(0,1fr); }
-.roulette .rollFooter .gifStatus { grid-row: 1; }
-.roulette .rollFooter .gifStatus:not([role="alert"]) { color: #243b60; }
-.rollFooter .gifSave { font-variant-numeric: tabular-nums; }
+.roulette .rollFooter { grid-template-columns: 1.12fr 1fr 1fr; }
 @media (max-width: 460px) {
-  .roulette .rollFooter { gap: 5px; grid-template-columns: minmax(0,1.12fr) 46px minmax(0,1fr); padding-inline: 9px; }
+  .roulette .rollFooter { gap: 5px; grid-template-columns: minmax(0,1.16fr) minmax(0,1fr) minmax(0,1fr); padding-inline: 9px; }
   .rollFooter svg { display: none; }
+  .roulette .rollFooter button { padding-inline: 2px; font-size: clamp(11px, 3.5vw, 13px); }
 }

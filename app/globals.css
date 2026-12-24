@@ -902,5 +902,3 @@ body:has(.received) {
     background-image: url(/ice/dusk-small.avif);
   }
 }
-
-.shareList .gifStatus { padding: 6px 12px; font-size: 14px; color: #243b60; }

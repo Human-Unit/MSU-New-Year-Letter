@@ -285,6 +285,10 @@ body:has(.received) {
 }
 @keyframes skyArrival {from{opacity:0}}
 .received .fireworks { mask-image: linear-gradient(transparent 38px, black 94px); }
+.received :is([data-celebration], [data-celebration] + .closeFireworks) {
+  mask-image: linear-gradient(transparent 64px, black 108px,
+    black calc(100% - 204px), transparent calc(100% - 158px - env(safe-area-inset-bottom)));
+}
 
 .closeFireworks {
   position: fixed;

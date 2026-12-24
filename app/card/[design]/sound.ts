@@ -1,3 +1,4 @@
+import { effectTrack, type Gift } from "../../../lib/cards/model.ts";
 import { duration, shells } from "./show.ts";
 
 export const rate = 24000;
@@ -68,14 +69,14 @@ export function renderSound(left: Float32Array, right: Float32Array) {
   }
 }
 
-async function loadMix(context: AudioContext, request: AbortController) {
+async function loadMix(context: AudioContext, request: AbortController, effect: Gift["effect"]) {
   const timeout = window.setTimeout(() => request.abort(), 2000);
   try {
-    const response = await fetch("/assets/fireworks-2027.mp3", { signal: request.signal });
-    if (!response.ok) throw new Error("Fireworks audio unavailable");
+    const response = await fetch(effectTrack(effect), { signal: request.signal });
+    if (!response.ok) throw new Error("Effect audio unavailable");
     return await context.decodeAudioData(await response.arrayBuffer());
   } catch (error) {
-    if (context.state === "closed") throw error;
+    if (context.state === "closed" || effect !== "fireworks") throw error;
     const buffer = context.createBuffer(2, frames, rate);
     renderSound(buffer.getChannelData(0), buffer.getChannelData(1));
     return buffer;
@@ -84,12 +85,12 @@ async function loadMix(context: AudioContext, request: AbortController) {
   }
 }
 
-export function createSoundtrack(onError: () => void) {
+export function createSoundtrack(onError: () => void, effect: Gift["effect"] = "fireworks") {
   const context = new AudioContext();
   // Unlock from the click, including when the roulette has not finished yet.
   const request = new AbortController();
   let buffer: AudioBuffer | undefined;
-  const ready = Promise.all([context.resume(), loadMix(context, request)])
+  const ready = Promise.all([context.resume(), loadMix(context, request, effect)])
     .then(([, mix]) => { buffer = mix; });
   let source: AudioBufferSourceNode | undefined;
   function stop() {
